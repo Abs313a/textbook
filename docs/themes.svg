@@ -1,0 +1,318 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 970" width="1240" height="970" role="img" aria-label="Textbook in the 15 dwm-titus themes" font-family="'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="13">
+  <title>Textbook in the 15 dwm-titus themes</title>
+  <g transform="translate(0,0)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#2e3440" stroke="#616773"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#90acc8">Nord</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#a4aab5">theme = "nord"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#404c5c"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#eceff4">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#90acc8">terminal</tspan><tspan fill="#d8dee9"> = </tspan><tspan fill="#a3be8c">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#a4aab5" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#c0a0ba">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#90acc8">f</tspan><tspan fill="#d8dee9"> = </tspan><tspan fill="#ebcb8b">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#d8dee9" stroke="#616773"><title>text #d8dee9</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#eceff4" stroke="#616773"><title>selected text #eceff4</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#434c5e" stroke="#616773"><title>surface #434c5e</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#81a1c1" stroke="#616773"><title>accent #81a1c1</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#bf616a" stroke="#616773"><title>red #bf616a</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#a3be8c" stroke="#616773"><title>green #a3be8c</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#ebcb8b" stroke="#616773"><title>yellow #ebcb8b</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#81a1c1" stroke="#616773"><title>blue #81a1c1</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#b48ead" stroke="#616773"><title>magenta #b48ead</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#88c0d0" stroke="#616773"><title>cyan #88c0d0</title></rect>
+  </g>
+  <g transform="translate(420,0)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#282a36" stroke="#66686e"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#bd93f9">Dracula</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#b5b6b6">theme = "dracula"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#494161"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#f8f8f2">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#bd93f9">terminal</tspan><tspan fill="#f8f8f2"> = </tspan><tspan fill="#50fa7b">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#b5b6b6" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#ff79c6">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#bd93f9">f</tspan><tspan fill="#f8f8f2"> = </tspan><tspan fill="#f1fa8c">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#f8f8f2" stroke="#66686e"><title>text #f8f8f2</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#f8f8f2" stroke="#66686e"><title>selected text #f8f8f2</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#282a36" stroke="#66686e"><title>surface #282a36</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#bd93f9" stroke="#66686e"><title>accent #bd93f9</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#ff5555" stroke="#66686e"><title>red #ff5555</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#50fa7b" stroke="#66686e"><title>green #50fa7b</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#f1fa8c" stroke="#66686e"><title>yellow #f1fa8c</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#bd93f9" stroke="#66686e"><title>blue #bd93f9</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#ff79c6" stroke="#66686e"><title>magenta #ff79c6</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#8be9fd" stroke="#66686e"><title>cyan #8be9fd</title></rect>
+  </g>
+  <g transform="translate(840,0)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#282828" stroke="#625e51"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#d79921">Gruvbox Dark</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#ada286">theme = "gruvbox"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#4e4126"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#fbf1c7">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#75a5a7">terminal</tspan><tspan fill="#ebdbb2"> = </tspan><tspan fill="#a09f2c">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#ada286" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#c58ba5">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#75a5a7">f</tspan><tspan fill="#ebdbb2"> = </tspan><tspan fill="#d79921">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#ebdbb2" stroke="#625e51"><title>text #ebdbb2</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#fbf1c7" stroke="#625e51"><title>selected text #fbf1c7</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#3c3836" stroke="#625e51"><title>surface #3c3836</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#d79921" stroke="#625e51"><title>accent #d79921</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#cc241d" stroke="#625e51"><title>red #cc241d</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#98971a" stroke="#625e51"><title>green #98971a</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#d79921" stroke="#625e51"><title>yellow #d79921</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#458588" stroke="#625e51"><title>blue #458588</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#b16286" stroke="#625e51"><title>magenta #b16286</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#689d6a" stroke="#625e51"><title>cyan #689d6a</title></rect>
+  </g>
+  <g transform="translate(0,198)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#1e1e2e" stroke="#525569"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#cba6f7">Catppuccin Mocha</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#959bb5">theme = "catppuccin"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#443c5a"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#cdd6f4">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#89b4fa">terminal</tspan><tspan fill="#cdd6f4"> = </tspan><tspan fill="#a6e3a1">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#959bb5" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#f5c2e7">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#89b4fa">f</tspan><tspan fill="#cdd6f4"> = </tspan><tspan fill="#f9e2af">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#cdd6f4" stroke="#525569"><title>text #cdd6f4</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#cdd6f4" stroke="#525569"><title>selected text #cdd6f4</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#1e1e2e" stroke="#525569"><title>surface #1e1e2e</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#cba6f7" stroke="#525569"><title>accent #cba6f7</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#f38ba8" stroke="#525569"><title>red #f38ba8</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#a6e3a1" stroke="#525569"><title>green #a6e3a1</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#f9e2af" stroke="#525569"><title>yellow #f9e2af</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#89b4fa" stroke="#525569"><title>blue #89b4fa</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#f5c2e7" stroke="#525569"><title>magenta #f5c2e7</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#94e2d5" stroke="#525569"><title>cyan #94e2d5</title></rect>
+  </g>
+  <g transform="translate(420,198)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#1a1b26" stroke="#45485b"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#7aa2f7">Tokyo Night</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#868ba6">theme = "tokyonight"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#2f3954"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#c0caf5">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#7aa2f7">terminal</tspan><tspan fill="#a9b1d6"> = </tspan><tspan fill="#9ece6a">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#868ba6" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#bb9af7">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#7aa2f7">f</tspan><tspan fill="#a9b1d6"> = </tspan><tspan fill="#e0af68">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#a9b1d6" stroke="#45485b"><title>text #a9b1d6</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#c0caf5" stroke="#45485b"><title>selected text #c0caf5</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#1a1b26" stroke="#45485b"><title>surface #1a1b26</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#7aa2f7" stroke="#45485b"><title>accent #7aa2f7</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#f7768e" stroke="#45485b"><title>red #f7768e</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#9ece6a" stroke="#45485b"><title>green #9ece6a</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#e0af68" stroke="#45485b"><title>yellow #e0af68</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#7aa2f7" stroke="#45485b"><title>blue #7aa2f7</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#bb9af7" stroke="#45485b"><title>magenta #bb9af7</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#7dcfff" stroke="#45485b"><title>cyan #7dcfff</title></rect>
+  </g>
+  <g transform="translate(840,198)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#282c34" stroke="#4f545e"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#61afef">One Dark</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#989da6">theme = "onedark"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#35495d"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#eceff4">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#61afef">terminal</tspan><tspan fill="#abb2bf"> = </tspan><tspan fill="#98c379">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#989da6" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#c980df">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#61afef">f</tspan><tspan fill="#abb2bf"> = </tspan><tspan fill="#e5c07b">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#abb2bf" stroke="#4f545e"><title>text #abb2bf</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#eceff4" stroke="#4f545e"><title>selected text #eceff4</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#282c34" stroke="#4f545e"><title>surface #282c34</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#61afef" stroke="#4f545e"><title>accent #61afef</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#e06c75" stroke="#4f545e"><title>red #e06c75</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#98c379" stroke="#4f545e"><title>green #98c379</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#e5c07b" stroke="#4f545e"><title>yellow #e5c07b</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#61afef" stroke="#4f545e"><title>blue #61afef</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#c678dd" stroke="#4f545e"><title>magenta #c678dd</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#56b6c2" stroke="#4f545e"><title>cyan #56b6c2</title></rect>
+  </g>
+  <g transform="translate(0,396)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#002b36" stroke="#32545c"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#33a59c">Solarized Dark</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#87999d">theme = "solarized"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#09454c"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#fdf6e3">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#449bd8">terminal</tspan><tspan fill="#a7b3b4"> = </tspan><tspan fill="#8a9d0a">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#87999d" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#df6ea5">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#449bd8">f</tspan><tspan fill="#a7b3b4"> = </tspan><tspan fill="#b88e0a">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#839496" stroke="#32545c"><title>text #839496</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#fdf6e3" stroke="#32545c"><title>selected text #fdf6e3</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#073642" stroke="#32545c"><title>surface #073642</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#2aa198" stroke="#32545c"><title>accent #2aa198</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#dc322f" stroke="#32545c"><title>red #dc322f</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#859900" stroke="#32545c"><title>green #859900</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#b58900" stroke="#32545c"><title>yellow #b58900</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#268bd2" stroke="#32545c"><title>blue #268bd2</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#d33682" stroke="#32545c"><title>magenta #d33682</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#2aa198" stroke="#32545c"><title>cyan #2aa198</title></rect>
+  </g>
+  <g transform="translate(420,396)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#191724" stroke="#555362"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#c4a7e7">Rose Pine</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#a09eb1">theme = "rosepine"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#3f374f"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#e0def4">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#9ccfd8">terminal</tspan><tspan fill="#e0def4"> = </tspan><tspan fill="#5e93a8">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#a09eb1" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#c4a7e7">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#9ccfd8">f</tspan><tspan fill="#e0def4"> = </tspan><tspan fill="#f6c177">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#e0def4" stroke="#555362"><title>text #e0def4</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#e0def4" stroke="#555362"><title>selected text #e0def4</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#191724" stroke="#555362"><title>surface #191724</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#c4a7e7" stroke="#555362"><title>accent #c4a7e7</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#eb6f92" stroke="#555362"><title>red #eb6f92</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#31748f" stroke="#555362"><title>green #31748f</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#f6c177" stroke="#555362"><title>yellow #f6c177</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#9ccfd8" stroke="#555362"><title>blue #9ccfd8</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#c4a7e7" stroke="#555362"><title>magenta #c4a7e7</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#ebbcba" stroke="#555362"><title>cyan #ebbcba</title></rect>
+  </g>
+  <g transform="translate(840,396)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#2d353b" stroke="#616461"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#a7c080">Everforest Dark</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#aca697">theme = "everforest"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#48544a"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#eee9df">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#7fbbb3">terminal</tspan><tspan fill="#dbd1bb"> = </tspan><tspan fill="#a7c080">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#aca697" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#d699b6">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#7fbbb3">f</tspan><tspan fill="#dbd1bb"> = </tspan><tspan fill="#dbbc7f">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#d3c6aa" stroke="#616461"><title>text #d3c6aa</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#d3c6aa" stroke="#616461"><title>selected text #d3c6aa</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#3d4841" stroke="#616461"><title>surface #3d4841</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#a7c080" stroke="#616461"><title>accent #a7c080</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#e67e80" stroke="#616461"><title>red #e67e80</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#a7c080" stroke="#616461"><title>green #a7c080</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#dbbc7f" stroke="#616461"><title>yellow #dbbc7f</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#7fbbb3" stroke="#616461"><title>blue #7fbbb3</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#d699b6" stroke="#616461"><title>magenta #d699b6</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#83c092" stroke="#616461"><title>cyan #83c092</title></rect>
+  </g>
+  <g transform="translate(0,594)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#1a1a1a" stroke="#454545"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#ffffff">Monochrome</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#898989">theme = "monochrome"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#4c4c4c"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#ffffff">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#6699cc">terminal</tspan><tspan fill="#aaaaaa"> = </tspan><tspan fill="#66aa66">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#898989" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#b375b3">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#6699cc">f</tspan><tspan fill="#aaaaaa"> = </tspan><tspan fill="#ccaa33">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#aaaaaa" stroke="#454545"><title>text #aaaaaa</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#ffffff" stroke="#454545"><title>selected text #ffffff</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#222222" stroke="#454545"><title>surface #222222</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#ffffff" stroke="#454545"><title>accent #ffffff</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#cc3333" stroke="#454545"><title>red #cc3333</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#66aa66" stroke="#454545"><title>green #66aa66</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#ccaa33" stroke="#454545"><title>yellow #ccaa33</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#6699cc" stroke="#454545"><title>blue #6699cc</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#aa66aa" stroke="#454545"><title>magenta #aa66aa</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#66aaaa" stroke="#454545"><title>cyan #66aaaa</title></rect>
+  </g>
+  <g transform="translate(420,594)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#eff1f5" stroke="#babcc5"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#5261b6">Catppuccin Latte</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#646675">theme = "catppuccin-latte"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#d4daf7"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#3e4156">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#1c5ee1">terminal</tspan><tspan fill="#3d4054"> = </tspan><tspan fill="#2f7620">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#646675" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#964c82">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#1c5ee1">f</tspan><tspan fill="#3d4054"> = </tspan><tspan fill="#8f5b13">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#4c4f69" stroke="#babcc5"><title>text #4c4f69</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#4c4f69" stroke="#babcc5"><title>selected text #4c4f69</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#bcc0cc" stroke="#babcc5"><title>surface #bcc0cc</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#7287fd" stroke="#babcc5"><title>accent #7287fd</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#d20f39" stroke="#babcc5"><title>red #d20f39</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#40a02b" stroke="#babcc5"><title>green #40a02b</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#df8e1d" stroke="#babcc5"><title>yellow #df8e1d</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#1e66f5" stroke="#babcc5"><title>blue #1e66f5</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#ea76cb" stroke="#babcc5"><title>magenta #ea76cb</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#179299" stroke="#babcc5"><title>cyan #179299</title></rect>
+  </g>
+  <g transform="translate(840,594)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#fbf1c7" stroke="#c2ba9b"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#855f14">Gruvbox Light</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#6a6558">theme = "gruvbox-light"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#f3dea2"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#282828">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#396d70">terminal</tspan><tspan fill="#3c3836"> = </tspan><tspan fill="#6a6a12">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#6a6558" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#91506e">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#396d70">f</tspan><tspan fill="#3c3836"> = </tspan><tspan fill="#855f14">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#3c3836" stroke="#c2ba9b"><title>text #3c3836</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#282828" stroke="#c2ba9b"><title>selected text #282828</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#d5c4a1" stroke="#c2ba9b"><title>surface #d5c4a1</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#d79921" stroke="#c2ba9b"><title>accent #d79921</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#cc241d" stroke="#c2ba9b"><title>red #cc241d</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#98971a" stroke="#c2ba9b"><title>green #98971a</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#d79921" stroke="#c2ba9b"><title>yellow #d79921</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#458588" stroke="#c2ba9b"><title>blue #458588</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#b16286" stroke="#c2ba9b"><title>magenta #b16286</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#689d6a" stroke="#c2ba9b"><title>cyan #689d6a</title></rect>
+  </g>
+  <g transform="translate(0,792)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#fdf6e3" stroke="#c8c8bc"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#1e6fa8">Solarized Light</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#636b6b">theme = "solarized-light"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#cededf"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#002b36">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#1e6fa8">terminal</tspan><tspan fill="#4c5c62"> = </tspan><tspan fill="#627100">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#636b6b" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#be3175">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#1e6fa8">f</tspan><tspan fill="#4c5c62"> = </tspan><tspan fill="#866500">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#657b83" stroke="#c8c8bc"><title>text #657b83</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#002b36" stroke="#c8c8bc"><title>selected text #002b36</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#eee8d5" stroke="#c8c8bc"><title>surface #eee8d5</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#268bd2" stroke="#c8c8bc"><title>accent #268bd2</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#dc322f" stroke="#c8c8bc"><title>red #dc322f</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#859900" stroke="#c8c8bc"><title>green #859900</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#b58900" stroke="#c8c8bc"><title>yellow #b58900</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#268bd2" stroke="#c8c8bc"><title>blue #268bd2</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#d33682" stroke="#c8c8bc"><title>magenta #d33682</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#2aa198" stroke="#c8c8bc"><title>cyan #2aa198</title></rect>
+  </g>
+  <g transform="translate(420,792)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#faf4ed" stroke="#c9c3ca"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#9b5569">Rose Pine Dawn</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#6a6678">theme = "rosepine-dawn"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#ebd4d4"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#524d72">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#417079">terminal</tspan><tspan fill="#575279"> = </tspan><tspan fill="#286983">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#6a6678" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#736287">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#417079">f</tspan><tspan fill="#575279"> = </tspan><tspan fill="#8c5e1f">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#575279" stroke="#c9c3ca"><title>text #575279</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#575279" stroke="#c9c3ca"><title>selected text #575279</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#f2e9e1" stroke="#c9c3ca"><title>surface #f2e9e1</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#b4637a" stroke="#c9c3ca"><title>accent #b4637a</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#b4637a" stroke="#c9c3ca"><title>red #b4637a</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#286983" stroke="#c9c3ca"><title>green #286983</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#ea9d34" stroke="#c9c3ca"><title>yellow #ea9d34</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#56949f" stroke="#c9c3ca"><title>blue #56949f</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#907aa9" stroke="#c9c3ca"><title>magenta #907aa9</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#d7827e" stroke="#c9c3ca"><title>cyan #d7827e</title></rect>
+  </g>
+  <g transform="translate(840,792)">
+    <rect x=".5" y=".5" width="399" height="177" rx="12" fill="#e1e2e7" stroke="#acb7d3"/>
+    <text x="20" y="36" xml:space="preserve" font-size="17" font-weight="700"><tspan fill="#345ab4">Tokyo Night Day</tspan></text>
+    <text x="380" y="36" xml:space="preserve" font-size="11" text-anchor="end"><tspan fill="#4a5e8b">theme = "tokyonight-day"</tspan></text>
+    <rect x="14" y="54" width="372" height="22" rx="4" fill="#bcc5de"/>
+    <text x="20" y="70" xml:space="preserve" font-weight="700"><tspan fill="#2e3354">hotkeys.toml</tspan></text>
+    <text x="20" y="96" xml:space="preserve"><tspan fill="#225dac">terminal</tspan><tspan fill="#2f53a4"> = </tspan><tspan fill="#4d6732">"alacritty"</tspan></text>
+    <text x="380" y="96" xml:space="preserve" text-anchor="end"><tspan fill="#4a5e8b" font-style="italic"># Launchers</tspan></text>
+    <text x="20" y="114" xml:space="preserve"><tspan fill="#7742bc">[vars]</tspan></text>
+    <text x="380" y="114" xml:space="preserve" text-anchor="end"><tspan fill="#225dac">f</tspan><tspan fill="#2f53a4"> = </tspan><tspan fill="#765b34">0.05</tspan></text>
+    <rect x="20.5" y="128.5" width="29" height="29" rx="6" fill="#3760bf" stroke="#acb7d3"><title>text #3760bf</title></rect>
+    <rect x="56.5" y="128.5" width="29" height="29" rx="6" fill="#2e3354" stroke="#acb7d3"><title>selected text #2e3354</title></rect>
+    <rect x="92.5" y="128.5" width="29" height="29" rx="6" fill="#e9e9ec" stroke="#acb7d3"><title>surface #e9e9ec</title></rect>
+    <rect x="128.5" y="128.5" width="29" height="29" rx="6" fill="#3760bf" stroke="#acb7d3"><title>accent #3760bf</title></rect>
+    <rect x="164.5" y="128.5" width="29" height="29" rx="6" fill="#f52a65" stroke="#acb7d3"><title>red #f52a65</title></rect>
+    <rect x="200.5" y="128.5" width="29" height="29" rx="6" fill="#587539" stroke="#acb7d3"><title>green #587539</title></rect>
+    <rect x="236.5" y="128.5" width="29" height="29" rx="6" fill="#8c6c3e" stroke="#acb7d3"><title>yellow #8c6c3e</title></rect>
+    <rect x="272.5" y="128.5" width="29" height="29" rx="6" fill="#2e7de9" stroke="#acb7d3"><title>blue #2e7de9</title></rect>
+    <rect x="308.5" y="128.5" width="29" height="29" rx="6" fill="#9854f1" stroke="#acb7d3"><title>magenta #9854f1</title></rect>
+    <rect x="344.5" y="128.5" width="29" height="29" rx="6" fill="#007197" stroke="#acb7d3"><title>cyan #007197</title></rect>
+  </g>
+</svg>

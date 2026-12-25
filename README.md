@@ -146,9 +146,11 @@ One wrong byte in a config file can keep a program from starting, so Textbook:
 
 Textbook reads the active theme from `~/.config/dwm-titus/themes.toml`, or from the copy dwm-titus keeps in `~/.local/share/dwm-titus/config/themes.toml` if you don't have one. Change the theme and open windows change with it. Without either file, it uses Nord.
 
-![Textbook in a light theme, Catppuccin Latte](docs/light.png)
+These are the 15 themes that come with dwm-titus, each with the line that selects it in `themes.toml`:
 
-Some themes have colors that are hard to read as text. Textbook makes those darker or lighter until they reach a contrast of 4.5:1, the minimum the WCAG accessibility guidelines set for text. The tests check this in all 15 themes that come with dwm-titus.
+![The 15 dwm-titus themes, each with sample code in Textbook's colors and the theme's palette](docs/themes.svg)
+
+Some themes have colors that are hard to read as text. Textbook makes those darker or lighter until they reach a contrast of 4.5:1, the minimum the WCAG accessibility guidelines set for text. The tests check this in all 15 themes.
 
 The font is your system's `monospace` font. Text follows the desktop's text scaling as it was when the window opened.
 
