@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 // A dialog button in the theme: Omawrite's square buttons, with the theme's
-// colors and Hyprland's corner rounding instead of fixed grays.
+// colors instead of fixed grays.
 // From Omawrite's SquareDialogButton (MIT, David Heinemeier Hansson).
 Button {
     id: control
@@ -30,9 +30,8 @@ Button {
     background: Rectangle {
         implicitWidth: 88
         implicitHeight: 34
-        radius: Math.min(4, theme.radius)
         color: control.primary
-            ? Qt.darker(theme.accent, control.down ? 1.2 : control.hovered ? 1.08 : 1)
+            ? control.down ? theme.accentPressed : control.hovered ? theme.accentHovered : theme.accent
             : win.tint(theme.foreground, control.down ? 0.12 : control.hovered ? 0.08 : 0.04)
         border.color: control.activeFocus ? theme.brightForeground
             : control.primary ? Qt.darker(theme.accent, 1.15)

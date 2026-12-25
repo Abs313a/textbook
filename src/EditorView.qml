@@ -145,7 +145,6 @@ Item {
                 text: line
                 font: area.font
                 color: line === view.currentLine ? theme.foreground : theme.secondaryForeground
-                opacity: line === view.currentLine ? 1 : 0.6
             }
         }
     }

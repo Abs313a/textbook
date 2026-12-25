@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Text Editor
+Name=Textbook
 Comment=Edit config and text files
-Exec=plain -- %f
-Icon=plain
+Exec=textbook -- %f
+Icon=textbook
 Terminal=false
 Categories=Utility;TextEditor;
 Keywords=text;editor;config;
 MimeType=text/plain;text/x-lua;text/css;text/x-shellscript;application/x-shellscript;application/json;application/toml;application/x-yaml;application/yaml;text/x-ini;application/x-desktop;text/x-systemd-unit;
-StartupWMClass=plain
+StartupWMClass=textbook

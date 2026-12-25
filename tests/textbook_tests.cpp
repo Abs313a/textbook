@@ -1,17 +1,14 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
-#include <QJsonDocument>
+#include <QLocale>
+#include <QMap>
 #include <QElapsedTimer>
-#include <QJsonObject>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusObjectPath>
 #include <QSemaphore>
 #include <QThread>
-#include <QLocalServer>
-#include <QLocalSocket>
-#include <QMap>
 #include <QQmlComponent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -20,7 +17,6 @@
 #include <QQuickStyle>
 #include <QQuickView>
 #include <QQuickTextDocument>
-#include <QRegularExpression>
 #include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -29,6 +25,8 @@
 #include <QTextLayout>
 #include <QTextDocument>
 #include <QtTest>
+
+#include <cmath>
 
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -43,11 +41,9 @@
 #include "portalfilepicker.h"
 #include "highlighter.h"
 #include "theme.h"
-#include "translator.h"
 
 namespace {
 
-// The folder of the app's sources, where its catalogs live.
 // Delete as a keyboard sends it: with the DEL character as its text,
 // which QTest::keyClick leaves out.
 void pressDelete(QWindow *window) {
@@ -57,208 +53,9 @@ void pressDelete(QWindow *window) {
     }
 }
 
+// The folder of the app's sources.
 QString sourceFolder() {
     return QFileInfo(QFINDTESTDATA("../src/main.cpp")).absolutePath();
-}
-
-// A source file with its comments left out (their examples aren't calls)
-// and its strings kept whole, so neither hides the other.
-QString withoutComments(const QString &text, bool cpp) {
-    QString out;
-    for (qsizetype i = 0; i < text.size();) {
-        const QChar c = text.at(i);
-        if (text.mid(i, 2) == "//") {
-            const qsizetype end = text.indexOf('\n', i);
-            i = end < 0 ? text.size() : end;
-        } else if (text.mid(i, 2) == "/*") {
-            const qsizetype end = text.indexOf("*/", i + 2);
-            i = end < 0 ? text.size() : end + 2;
-        } else if (cpp && c == '"' && i > 0 && text.at(i - 1) == 'R') {
-            // A raw string holds quotes of its own; it's no translation, so it's left out whole.
-            const qsizetype open = text.indexOf('(', i);
-            const QString close = ')' + text.mid(i + 1, open - i - 1) + '"';
-            out += "\"\"";
-            i = text.indexOf(close, open) + close.size();
-        } else if (c == '"' || c == '\'' || c == '`') {
-            qsizetype end = i + 1;
-            while (end < text.size() && text.at(end) != c)
-                end += text.at(end) == '\\' ? 2 : 1;
-            out += text.mid(i, end + 1 - i);
-            i = end + 1;
-        } else {
-            out += c;
-            ++i;
-        }
-    }
-    return out;
-}
-
-// A literal's text as the language reads it.
-QString unescaped(const QString &literal) {
-    QString out;
-    for (qsizetype i = 0; i < literal.size(); ++i) {
-        QChar c = literal.at(i);
-        if (c == '\\' && i + 1 < literal.size()) {
-            c = literal.at(++i);
-            c = c == 'n' ? QChar('\n') : c == 't' ? QChar('\t') : c;
-        }
-        out += c;
-    }
-    return out;
-}
-
-// Every text the sources hand to qsTr(), tr() or QT_TR_NOOP(), and whether
-// any call also passes it a count (its third argument). C++'s adjacent
-// literals are one text. A call whose text isn't a literal can't be in a
-// catalog, and is reported in `problems`.
-QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
-    static const QRegularExpression call(R"(\b(qsTr|tr|QT_TR_NOOP)\s*\()");
-    static const QRegularExpression literal(R"(^\s*(["'])((?:\\.|(?!\1).)*)\1)",
-                                            QRegularExpression::DotMatchesEverythingOption);
-    QMap<QString, bool> found;
-    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
-        QFile file(info.filePath());
-        if (!file.open(QIODevice::ReadOnly))
-            continue;
-        const bool cpp = info.suffix() == "cpp" || info.suffix() == "h";
-        const QString code = withoutComments(QString::fromUtf8(file.readAll()), cpp);
-        for (auto calls = call.globalMatch(code); calls.hasNext();) {
-            const auto match = calls.next();
-            qsizetype at = match.capturedEnd();
-            QString text;
-            bool isLiteral = false;
-            for (auto part = literal.match(code.mid(at)); part.hasMatch(); part = literal.match(code.mid(at))) {
-                text += unescaped(part.captured(2));
-                at += part.capturedEnd();
-                isLiteral = true;
-                if (!cpp)
-                    break;
-            }
-            // A text the call builds, like qsTr("Saved " + name), is no literal either.
-            while (at < code.size() && code.at(at).isSpace())
-                ++at;
-            if (isLiteral && at < code.size() && code.at(at) != ',' && code.at(at) != ')')
-                isLiteral = false;
-            if (!isLiteral) {
-                *problems << info.fileName() + ": not a literal: " + code.mid(match.capturedStart(), 60);
-                continue;
-            }
-            // The arguments after the text, up to the call's closing parenthesis.
-            int depth = 0, commas = 0;
-            for (; at < code.size(); ++at) {
-                const QChar c = code.at(at);
-                if (c == '"' || c == '\'') {
-                    for (++at; at < code.size() && code.at(at) != c; at += code.at(at) == '\\' ? 2 : 1) { }
-                } else if (c == '(' || c == '[' || c == '{') {
-                    ++depth;
-                } else if (c == ')' || c == ']' || c == '}') {
-                    if (depth-- == 0)
-                        break;
-                } else if (c == ',' && depth == 0) {
-                    ++commas;
-                }
-            }
-            found[text] = found.value(text) || commas >= 2;
-        }
-    }
-    return found;
-}
-
-QJsonObject readCatalog(const QString &path, QStringList *problems) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        *problems << path + ": can't be read";
-        return {};
-    }
-    QJsonParseError error;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
-    if (!document.isObject())
-        *problems << path + ": not a JSON object: " + error.errorString();
-    return document.object();
-}
-
-// The placeholders in a text, in order: %1 to %9, and the count (%n, %Ln).
-QStringList placeholders(const QString &text) {
-    static const QRegularExpression placeholder("%L?[1-9n]");
-    QStringList found;
-    for (auto it = placeholder.globalMatch(text); it.hasNext();)
-        found << it.next().captured();
-    found.sort();
-    return found;
-}
-
-// Omarchy's 49 translations (default/i18n/locales.json), as the sync's LANGUAGES has them.
-const QStringList &languageCodes() {
-    static const QStringList codes{"ar", "bg", "bn", "ca", "cs", "da", "de", "el", "es-MX", "et", "fa", "fi", "fil",
-                                   "fr", "ga", "he", "hi", "hr", "hu", "id", "is", "it", "ja", "ko", "lt", "lv", "ms",
-                                   "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "si", "sk", "sl", "sr", "sv", "sw",
-                                   "ta", "th", "tr", "uk", "ur", "uz", "vi", "zh-CN", "zh-TW"};
-    return codes;
-}
-
-// What's wrong with the translations in `folder`, measured against its
-// en.json: an unknown language, empty or broken translations, and plural
-// forms that don't fit the language's rule. A string a catalog lacks, or one
-// en.json no longer has, is work for the translation sync
-// (scripts/i18n-sync.py), not a problem: the window shows the English
-// meanwhile, so a change to the English never waits on 49 languages.
-QStringList catalogProblems(const QString &folder) {
-    const QStringList &codes = languageCodes();
-    QStringList problems;
-    const QJsonObject english = readCatalog(folder + "/en.json", &problems);
-    for (const QFileInfo &file : QDir(folder).entryInfoList({"*.json"}, QDir::Files)) {
-        const QString code = file.completeBaseName();
-        if (code == "en")
-            continue;
-        if (!codes.contains(code)) {
-            problems << file.fileName() + ": not one of Omarchy's language codes";
-            continue;
-        }
-        const QJsonObject catalog = readCatalog(file.filePath(), &problems);
-
-        // The categories the language's rule reaches, and "other" always.
-        QSet<QString> categories{"other", Translator::pluralCategory(code, 1000000)};
-        for (long long n = 0; n <= 1000; ++n)
-            categories << Translator::pluralCategory(code, n);
-
-        for (auto it = english.begin(); it != english.end(); ++it) {
-            const QJsonValue translated = catalog.value(it.key());
-            const QString where = code + ": " + it.key() + ": ";
-            if (translated.isUndefined())
-                continue;
-            if (it.value().isString()) {
-                if (!translated.isString() || translated.toString().trimmed().isEmpty())
-                    problems << where + "needs a translation";
-                else if (placeholders(translated.toString()) != placeholders(it.key()))
-                    problems << where + "has other placeholders than the English";
-                continue;
-            }
-            const QJsonObject forms = translated.toObject();
-            const QStringList given = forms.keys();
-            if (!translated.isObject() || QSet<QString>(given.begin(), given.end()) != categories) {
-                QStringList wanted(categories.begin(), categories.end());
-                wanted.sort();
-                problems << where + "needs exactly the plural forms " + wanted.join(", ");
-                continue;
-            }
-            // Every form says every placeholder; one that isn't "other" may
-            // say the number in words instead of the count.
-            const QStringList all = placeholders(it.value().toObject().value("other").toString());
-            const QSet<QString> needed(all.begin(), all.end());
-            QSet<QString> fixed = needed;
-            fixed.remove("%n");
-            fixed.remove("%Ln");
-            for (auto form = forms.begin(); form != forms.end(); ++form) {
-                const QStringList has = placeholders(form.value().toString());
-                const QSet<QString> present(has.begin(), has.end());
-                if (form.value().toString().trimmed().isEmpty())
-                    problems << where + form.key() + " needs a translation";
-                else if (!(form.key() == "other" ? present == needed : present.contains(fixed) && needed.contains(present)))
-                    problems << where + form.key() + " has other placeholders than the English";
-            }
-        }
-    }
-    return problems;
 }
 
 }
@@ -306,12 +103,18 @@ private:
     FakePortalRequest *m_request;
 };
 
-class PlainTests : public QObject {
+class TextbookTests : public QObject {
     Q_OBJECT
 
 private slots:
-    // Before any QML loads, as Plain itself does.
-    void initTestCase() { QQuickStyle::setStyle("Material"); }
+    // Before any QML loads, as Textbook itself does.
+    // As main() sets them. The locale also sorts the files, by their numbers
+    // too, which the C locale a package is built in doesn't.
+    void initTestCase()
+    {
+        QQuickStyle::setStyle("Material");
+        QLocale::setDefault(QLocale(QLocale::English));
+    }
 
     // Decoding.
 
@@ -520,9 +323,9 @@ private slots:
     void savesANewFileTwiceThroughALinkedFolder()
     {
         QTemporaryDir dir;
-        QDir(dir.path()).mkpath("dotfiles/hypr");
-        QVERIFY(QFile::link(dir.filePath("dotfiles/hypr"), dir.filePath("hypr")));
-        const QString path = dir.filePath("hypr/new.conf");
+        QDir(dir.path()).mkpath("dotfiles/kitty");
+        QVERIFY(QFile::link(dir.filePath("dotfiles/kitty"), dir.filePath("kitty")));
+        const QString path = dir.filePath("kitty/new.conf");
 
         QTextDocument text;
         Document doc;
@@ -533,14 +336,14 @@ private slots:
         append(&text, "b = 2\n");
         QVERIFY(doc.save());
         QCOMPARE(doc.problem(), QString("None"));
-        QCOMPARE(read(dir.filePath("dotfiles/hypr/new.conf")), QByteArray("a = 1\nb = 2\n"));
+        QCOMPARE(read(dir.filePath("dotfiles/kitty/new.conf")), QByteArray("a = 1\nb = 2\n"));
 
         // And a new file made there by Save As.
-        QVERIFY(doc.saveAsUrl(QUrl::fromLocalFile(dir.filePath("hypr/copy.conf"))));
+        QVERIFY(doc.saveAsUrl(QUrl::fromLocalFile(dir.filePath("kitty/copy.conf"))));
         append(&text, "c = 3\n");
         QVERIFY(doc.save());
         QCOMPARE(doc.problem(), QString("None"));
-        QCOMPARE(read(dir.filePath("dotfiles/hypr/copy.conf")), QByteArray("a = 1\nb = 2\nc = 3\n"));
+        QCOMPARE(read(dir.filePath("dotfiles/kitty/copy.conf")), QByteArray("a = 1\nb = 2\nc = 3\n"));
     }
 
     void neverSavesOverAnUnseenVersion()
@@ -895,7 +698,7 @@ private slots:
         QVERIFY(doc.save());
         QCOMPARE(read(path), QByteArray("a = 2\nmine\n"));
 
-        // Plain's own save doesn't count as news.
+        // Textbook's own save doesn't count as news.
         QTest::qWait(250);
         QCOMPARE(doc.problem(), QString("None"));
     }
@@ -945,21 +748,21 @@ private slots:
 
     void parsesArguments()
     {
-        auto a = Arguments::parse({"plain", "+12", "--", "-weird name"});
+        auto a = Arguments::parse({"textbook", "+12", "--", "-weird name"});
         QCOMPARE(a.line, 12);
         QCOMPARE(a.path, QString("-weird name"));
         QVERIFY(a.error.isEmpty());
 
-        QCOMPARE(Arguments::parse({"plain", "--", "+5"}).path, QString("+5"));
-        QCOMPARE(Arguments::parse({"plain", "file:///etc/hosts"}).path, QString("/etc/hosts"));
-        QCOMPARE(Arguments::parse({"plain", "a:12"}).path, QString("a:12"));
-        QVERIFY(!Arguments::parse({"plain", "https://example.com/x"}).error.isEmpty());
-        QVERIFY(!Arguments::parse({"plain", "a", "b"}).error.isEmpty());
-        QVERIFY(!Arguments::parse({"plain", "--wait", "a"}).error.isEmpty());
-        QVERIFY(Arguments::parse({"plain"}).path.isEmpty());
+        QCOMPARE(Arguments::parse({"textbook", "--", "+5"}).path, QString("+5"));
+        QCOMPARE(Arguments::parse({"textbook", "file:///etc/hosts"}).path, QString("/etc/hosts"));
+        QCOMPARE(Arguments::parse({"textbook", "a:12"}).path, QString("a:12"));
+        QVERIFY(!Arguments::parse({"textbook", "https://example.com/x"}).error.isEmpty());
+        QVERIFY(!Arguments::parse({"textbook", "a", "b"}).error.isEmpty());
+        QVERIFY(!Arguments::parse({"textbook", "--wait", "a"}).error.isEmpty());
+        QVERIFY(Arguments::parse({"textbook"}).path.isEmpty());
         // After --, even a name that looks like a URL is a filename.
-        QCOMPARE(Arguments::parse({"plain", "--", "a://b"}).path, QString("a://b"));
-        QVERIFY(Arguments::parse({"plain", "--", "a://b"}).error.isEmpty());
+        QCOMPARE(Arguments::parse({"textbook", "--", "a://b"}).path, QString("a://b"));
+        QVERIFY(Arguments::parse({"textbook", "--", "a://b"}).error.isEmpty());
     }
 
     // The sidebar's files.
@@ -988,11 +791,11 @@ private slots:
     void showsHiddenFilesOnAskingOrInsideAHiddenFolder()
     {
         QTemporaryDir dir;
-        QDir(dir.path()).mkpath("home/.config/hypr");
+        QDir(dir.path()).mkpath("home/.config/kitty");
         write(dir.filePath("home/.bashrc"), "");
         write(dir.filePath("home/notes.md"), "");
-        write(dir.filePath("home/.config/hypr/.backup"), "");
-        write(dir.filePath("home/.config/hypr/hyprland.lua"), "");
+        write(dir.filePath("home/.config/kitty/.backup"), "");
+        write(dir.filePath("home/.config/kitty/kitty.conf"), "");
 
         FileTree tree;
         tree.setRoot(dir.filePath("home"));
@@ -1004,9 +807,9 @@ private slots:
         QVERIFY(!tree.data(tree.index(2), FileTree::HiddenRole).toBool());
 
         // Started inside a hidden folder, everything shows.
-        tree.setRoot(dir.filePath("home/.config/hypr"));
+        tree.setRoot(dir.filePath("home/.config/kitty"));
         QVERIFY(tree.showHidden());
-        QCOMPARE(names(tree), QStringList({".backup", "hyprland.lua"}));
+        QCOMPARE(names(tree), QStringList({".backup", "kitty.conf"}));
         tree.setRoot(dir.filePath("home"));
         QVERIFY(!tree.showHidden());
     }
@@ -1014,29 +817,29 @@ private slots:
     void foldsFoldersOpenAndClosed()
     {
         QTemporaryDir dir;
-        QDir(dir.path()).mkpath("hypr/scripts");
-        write(dir.filePath("hypr/bindings.lua"), "");
-        write(dir.filePath("hypr/scripts/run.sh"), "");
+        QDir(dir.path()).mkpath("nvim/scripts");
+        write(dir.filePath("nvim/init.lua"), "");
+        write(dir.filePath("nvim/scripts/run.sh"), "");
         write(dir.filePath("top.conf"), "");
 
         FileTree tree;
         tree.setRoot(dir.path());
-        QCOMPARE(names(tree), QStringList({"hypr", "top.conf"}));
+        QCOMPARE(names(tree), QStringList({"nvim", "top.conf"}));
 
         tree.expand(0);
-        QCOMPARE(names(tree), QStringList({"hypr", "scripts", "bindings.lua", "top.conf"}));
+        QCOMPARE(names(tree), QStringList({"nvim", "scripts", "init.lua", "top.conf"}));
         QCOMPARE(tree.data(tree.index(2), FileTree::DepthRole).toInt(), 1);
         QCOMPARE(tree.parentOf(2), 0);
         QCOMPARE(tree.parentOf(0), -1);
 
         tree.expand(1);
-        QCOMPARE(names(tree), QStringList({"hypr", "scripts", "run.sh", "bindings.lua", "top.conf"}));
+        QCOMPARE(names(tree), QStringList({"nvim", "scripts", "run.sh", "init.lua", "top.conf"}));
 
         // Closing a folder closes those inside it, too.
         tree.toggle(0);
-        QCOMPARE(names(tree), QStringList({"hypr", "top.conf"}));
+        QCOMPARE(names(tree), QStringList({"nvim", "top.conf"}));
         tree.toggle(0);
-        QCOMPARE(names(tree), QStringList({"hypr", "scripts", "bindings.lua", "top.conf"}));
+        QCOMPARE(names(tree), QStringList({"nvim", "scripts", "init.lua", "top.conf"}));
     }
 
     void revealsAFileUnderTheRoot()
@@ -1412,7 +1215,7 @@ private slots:
               "  function tint(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }\n"
               "  Sidebar { objectName: \"sidebar\"; anchors.fill: parent } }\n");
 
-        Theme theme(dir.path());
+        Theme theme(dir.filePath("themes.toml"), dir.filePath("managed.toml"));
         FileTree tree;
         tree.setRoot(dir.filePath("root"));
         QTextDocument text;
@@ -1472,7 +1275,7 @@ private slots:
               "    onDeleteRequested: function(path) { win.asked = path } }\n"
               "  Component.onCompleted: bar.focusTree() }\n");
 
-        Theme theme(dir.path());
+        Theme theme(dir.filePath("themes.toml"), dir.filePath("managed.toml"));
         FileTree tree;
         tree.setRoot(dir.filePath("root"));
         QTextDocument text;
@@ -1564,207 +1367,207 @@ private slots:
 
     void openingAFolderShowsItsFilesWithTheKeysInThem()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", "root"));
-        QVERIFY(plain.window->property("sidebarVisible").toBool());
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        QVERIFY(plain.item("pickAFile")->property("visible").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", "root"));
+        QVERIFY(textbook.window->property("sidebarVisible").toBool());
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        QVERIFY(textbook.item("pickAFile")->property("visible").toBool());
     }
 
     void ctrlBAndCtrlTabMoveTheKeys()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        QVERIFY(!plain.window->property("sidebarVisible").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        QVERIFY(!textbook.window->property("sidebarVisible").toBool());
 
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QVERIFY(plain.window->property("sidebarVisible").toBool());
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(textbook.window->property("sidebarVisible").toBool());
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
         // On the open file.
-        QCOMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/b.conf"));
-        QVERIFY(!plain.item("pickAFile")->property("visible").toBool());
+        QCOMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/b.conf"));
+        QVERIFY(!textbook.item("pickAFile")->property("visible").toBool());
 
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        QTRY_VERIFY(!plain.sidebar()->property("treeFocused").toBool());
-        QVERIFY(plain.editorFocused());
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(!textbook.sidebar()->property("treeFocused").toBool());
+        QVERIFY(textbook.editorFocused());
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
 
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QVERIFY(!plain.window->property("sidebarVisible").toBool());
-        QTRY_VERIFY(plain.editorFocused());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(!textbook.window->property("sidebarVisible").toBool());
+        QTRY_VERIFY(textbook.editorFocused());
         // Without the files, Ctrl+Tab leaves the keys where they are.
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        QVERIFY(!plain.window->property("sidebarVisible").toBool());
-        QVERIFY(plain.editorFocused());
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        QVERIFY(!textbook.window->property("sidebarVisible").toBool());
+        QVERIFY(textbook.editorFocused());
     }
 
     // Opening another file from the files asks about unsaved changes
     // first, and the question has the keys.
     void openingFromTheFilesAsksAboutUnsavedChanges()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.type("x");
-        QVERIFY(plain.doc.modified());
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_A);
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(plain.item("unsaved")->property("opened").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.type("x");
+        QVERIFY(textbook.doc.modified());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_A);
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(textbook.item("unsaved")->property("opened").toBool());
         // Enter saves.
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.doc.path(), plain.path("root/a.conf"));
-        QCOMPARE(read(plain.path("root/b.conf")), QByteArray("xb\n"));
-        QTRY_VERIFY(plain.editorFocused());
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.doc.path(), textbook.path("root/a.conf"));
+        QCOMPARE(read(textbook.path("root/b.conf")), QByteArray("xb\n"));
+        QTRY_VERIFY(textbook.editorFocused());
     }
 
     // Ctrl+H: hidden files in the files, find and replace in the text.
     void ctrlHDependsOnWhereTheKeysAre()
     {
-        PlainWindow plain;
-        write(plain.path("root/.hidden"), "");
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        QVERIFY(!plain.files.showHidden());
-        plain.key(Qt::Key_H, Qt::ControlModifier);
-        QVERIFY(plain.files.showHidden());
-        QVERIFY(plain.files.indexOf(plain.path("root/.hidden")) >= 0);
-        QVERIFY(!plain.item("findBar")->property("visible").toBool());
+        TextbookWindow textbook;
+        write(textbook.path("root/.hidden"), "");
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        QVERIFY(!textbook.files.showHidden());
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
+        QVERIFY(textbook.files.showHidden());
+        QVERIFY(textbook.files.indexOf(textbook.path("root/.hidden")) >= 0);
+        QVERIFY(!textbook.item("findBar")->property("visible").toBool());
 
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        QTRY_VERIFY(plain.editorFocused());
-        plain.key(Qt::Key_H, Qt::ControlModifier);
-        QVERIFY(plain.files.showHidden());
-        QTRY_VERIFY(plain.item("findBar")->property("visible").toBool());
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.editorFocused());
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
+        QVERIFY(textbook.files.showHidden());
+        QTRY_VERIFY(textbook.item("findBar")->property("visible").toBool());
     }
 
     // F2 renames, and the open file follows with its edits.
     void f2RenamesAndTheOpenFileFollows()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.type("x");
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_F2);
-        QTRY_VERIFY(plain.item("namePrompt")->property("opened").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.type("x");
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_F2);
+        QTRY_VERIFY(textbook.item("namePrompt")->property("opened").toBool());
         // Typing replaces the name before the extension.
-        plain.type("c");
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.doc.path(), plain.path("root/c.conf"));
-        QVERIFY(!QFileInfo::exists(plain.path("root/b.conf")));
-        QVERIFY(plain.doc.modified());
-        plain.key(Qt::Key_S, Qt::ControlModifier);
-        QTRY_COMPARE(read(plain.path("root/c.conf")), QByteArray("xb\n"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.type("c");
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.doc.path(), textbook.path("root/c.conf"));
+        QVERIFY(!QFileInfo::exists(textbook.path("root/b.conf")));
+        QVERIFY(textbook.doc.modified());
+        textbook.key(Qt::Key_S, Qt::ControlModifier);
+        QTRY_COMPARE(read(textbook.path("root/c.conf")), QByteArray("xb\n"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
     }
 
     // Alt+Enter opens the row's menu: Rename, Duplicate, Delete.
     void altEnterOpensTheRowMenu()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", "root"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_A);
-        plain.key(Qt::Key_Return, Qt::AltModifier);
-        QTRY_VERIFY(plain.item("rowMenu")->property("opened").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", "root"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_A);
+        textbook.key(Qt::Key_Return, Qt::AltModifier);
+        QTRY_VERIFY(textbook.item("rowMenu")->property("opened").toBool());
         // Rename is already picked; Down to Duplicate.
-        QCOMPARE(plain.item("rowMenu")->property("currentIndex").toInt(), 0);
-        plain.key(Qt::Key_Down);
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(QFileInfo::exists(plain.path("root/a copy.conf")));
-        QTRY_VERIFY(!plain.item("rowMenu")->property("opened").toBool());
-        QTRY_COMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/a copy.conf"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        QCOMPARE(textbook.item("rowMenu")->property("currentIndex").toInt(), 0);
+        textbook.key(Qt::Key_Down);
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(QFileInfo::exists(textbook.path("root/a copy.conf")));
+        QTRY_VERIFY(!textbook.item("rowMenu")->property("opened").toBool());
+        QTRY_COMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/a copy.conf"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
     }
 
     // Ctrl+F and Ctrl+H open the find bar in their mode, switch it, or
     // close it when it's already what's open.
     void ctrlFAndCtrlHToggleTheFindBar()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        QObject *bar = plain.item("findBar");
-        plain.key(Qt::Key_F, Qt::ControlModifier);
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        QObject *bar = textbook.item("findBar");
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
         QVERIFY(bar->property("visible").toBool());
         QVERIFY(!bar->property("replacing").toBool());
-        plain.key(Qt::Key_F, Qt::ControlModifier);
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
         QVERIFY(!bar->property("visible").toBool());
-        QTRY_VERIFY(plain.editorFocused());
+        QTRY_VERIFY(textbook.editorFocused());
 
-        plain.key(Qt::Key_H, Qt::ControlModifier);
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
         QVERIFY(bar->property("visible").toBool());
         QVERIFY(bar->property("replacing").toBool());
         // Ctrl+F from replace narrows to find; Ctrl+H again widens.
-        plain.key(Qt::Key_F, Qt::ControlModifier);
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
         QVERIFY(bar->property("visible").toBool());
         QVERIFY(!bar->property("replacing").toBool());
-        plain.key(Qt::Key_H, Qt::ControlModifier);
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
         QVERIFY(bar->property("replacing").toBool());
-        plain.key(Qt::Key_H, Qt::ControlModifier);
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
         QVERIFY(!bar->property("visible").toBool());
-        QTRY_VERIFY(plain.editorFocused());
+        QTRY_VERIFY(textbook.editorFocused());
     }
 
     // Page Up and Page Down, in the text and in the files.
     void pageUpAndDownMoveAScreenful()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 1; i <= 400; ++i)
             lines += "line " + QByteArray::number(i) + "\n";
-        write(plain.path("root/long.conf"), lines);
+        write(textbook.path("root/long.conf"), lines);
         for (int i = 0; i < 60; ++i)
-            write(plain.path(QString("root/file%1.conf").arg(i, 2, 10, QChar('0'))), "");
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *editor = plain.item("editorView");
+            write(textbook.path(QString("root/file%1.conf").arg(i, 2, 10, QChar('0'))), "");
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *editor = textbook.item("editorView");
         QCOMPARE(editor->property("currentLine").toInt(), 1);
 
-        plain.key(Qt::Key_PageDown);
+        textbook.key(Qt::Key_PageDown);
         const int afterOne = editor->property("currentLine").toInt();
         QVERIFY2(afterOne > 10, qPrintable(QString::number(afterOne)));
-        plain.key(Qt::Key_PageDown);
+        textbook.key(Qt::Key_PageDown);
         QVERIFY(editor->property("currentLine").toInt() > afterOne);
         QVERIFY(editor->property("firstLine").toInt() > 1);
-        plain.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
         QCOMPARE(editor->property("currentLine").toInt(), afterOne);
-        plain.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
         QCOMPARE(editor->property("currentLine").toInt(), 1);
-        QVERIFY(!plain.doc.modified());
+        QVERIFY(!textbook.doc.modified());
 
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
         // Laid out a frame after it shows.
-        QTRY_VERIFY(plain.item("fileList")->property("height").toReal() > 200);
-        plain.key(Qt::Key_Home);
-        const QString top = plain.sidebar()->property("currentPath").toString();
-        plain.key(Qt::Key_PageDown);
-        const QString paged = plain.sidebar()->property("currentPath").toString();
+        QTRY_VERIFY(textbook.item("fileList")->property("height").toReal() > 200);
+        textbook.key(Qt::Key_Home);
+        const QString top = textbook.sidebar()->property("currentPath").toString();
+        textbook.key(Qt::Key_PageDown);
+        const QString paged = textbook.sidebar()->property("currentPath").toString();
         QVERIFY(paged != top);
-        QVERIFY(plain.files.indexOf(paged) > 5);
-        plain.key(Qt::Key_PageUp);
-        QCOMPARE(plain.sidebar()->property("currentPath").toString(), top);
+        QVERIFY(textbook.files.indexOf(paged) > 5);
+        textbook.key(Qt::Key_PageUp);
+        QCOMPARE(textbook.sidebar()->property("currentPath").toString(), top);
     }
 
     // The line numbers are a fixed set, re-used as the text scrolls, rather
     // than rebuilt whenever the count of lines on screen changes.
     void lineNumbersAreReusedWhileScrolling()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 0; i < 400; ++i)
             lines += i % 3 ? "short\n" : QByteArray(400, 'w') + "\n";
-        write(plain.path("root/long.conf"), lines);
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *numbers = plain.item("lineNumbers");
-        QObject *editor = plain.item("editorView");
+        write(textbook.path("root/long.conf"), lines);
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *numbers = textbook.item("lineNumbers");
+        QObject *editor = textbook.item("editorView");
         const int count = numbers->property("count").toInt();
         QVERIFY(count > 5);
         QSignalSpy rebuilt(numbers, SIGNAL(countChanged()));
         for (int i = 0; i < 6; ++i) {
-            plain.key(Qt::Key_PageDown);
+            textbook.key(Qt::Key_PageDown);
             // The first number is the first line on screen.
             QQuickItem *first = nullptr;
             QVERIFY(QMetaObject::invokeMethod(numbers, "itemAt", Q_RETURN_ARG(QQuickItem *, first), Q_ARG(int, 0)));
@@ -1779,22 +1582,22 @@ private slots:
     // keeps the line at the top, rather than jumping back to the cursor.
     void rewrappingKeepsTheTopLineWhenScrolledAway()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 0; i < 300; ++i)
             lines += "line " + QByteArray::number(i) + ' ' + QByteArray(70 + i * 7 % 60, 'x') + '\n';
-        write(plain.path("root/long.conf"), lines);
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *editor = plain.item("editorView");
-        QObject *flick = plain.item("editorFlick");
+        write(textbook.path("root/long.conf"), lines);
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *editor = textbook.item("editorView");
+        QObject *flick = textbook.item("editorFlick");
         flick->setProperty("contentY", 3000);
         const int top = editor->property("firstLine").toInt();
         QVERIFY(top > 20);
         const qreal width = flick->property("width").toReal();
-        plain.window->setWidth(plain.window->width() - 6);
+        textbook.window->setWidth(textbook.window->width() - 6);
         QTRY_VERIFY(flick->property("width").toReal() < width);
         QTRY_COMPARE(editor->property("firstLine").toInt(), top);
-        plain.window->setWidth(560);
+        textbook.window->setWidth(560);
         QTRY_VERIFY(flick->property("width").toReal() < 560);
         QTRY_COMPARE(editor->property("firstLine").toInt(), top);
     }
@@ -1803,14 +1606,14 @@ private slots:
     // further down.
     void rewrappingKeepsACursorInView()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 0; i < 300; ++i)
             lines += "line " + QByteArray::number(i) + ' ' + QByteArray(70 + i * 7 % 60, 'x') + '\n';
-        write(plain.path("root/long.conf"), lines);
-        QVERIFY(plain.load("root/long.conf", ""));
-        auto *area = qobject_cast<QQuickItem *>(plain.item("editorView")->property("area").value<QObject *>());
-        QObject *flick = plain.item("editorFlick");
+        write(textbook.path("root/long.conf"), lines);
+        QVERIFY(textbook.load("root/long.conf", ""));
+        auto *area = qobject_cast<QQuickItem *>(textbook.item("editorView")->property("area").value<QObject *>());
+        QObject *flick = textbook.item("editorFlick");
         auto inView = [&] {
             const QRectF cursor = area->property("cursorRectangle").toRectF();
             const qreal top = flick->property("contentY").toReal();
@@ -1820,7 +1623,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(area, "positionAt", Q_RETURN_ARG(int, position), Q_ARG(qreal, 0), Q_ARG(qreal, flick->property("height").toReal() - 40)));
         area->setProperty("cursorPosition", position);
         QVERIFY(inView());
-        plain.window->setWidth(560);
+        textbook.window->setWidth(560);
         QTRY_VERIFY(flick->property("width").toReal() < 560);
         QTest::qWait(50);
         QVERIFY(inView());
@@ -1830,26 +1633,26 @@ private slots:
     // takes its tiled size, which rewraps the text.
     void openingAtALineSurvivesTheFirstResize()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 0; i < 300; ++i)
             lines += "line " + QByteArray::number(i) + ' ' + QByteArray(70 + i * 7 % 60, 'x') + '\n';
-        write(plain.path("root/long.conf"), lines);
-        plain.startLine = 250;
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *editor = plain.item("editorView");
-        QObject *flick = plain.item("editorFlick");
+        write(textbook.path("root/long.conf"), lines);
+        textbook.startLine = 250;
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *editor = textbook.item("editorView");
+        QObject *flick = textbook.item("editorFlick");
         auto shows250 = [&] {
             return editor->property("firstLine").toInt() <= 250 && editor->property("lastLine").toInt() >= 250;
         };
         QCOMPARE(editor->property("currentLine").toInt(), 250);
         QTRY_VERIFY(shows250());
         const qreal width = flick->property("width").toReal();
-        plain.window->setWidth(plain.window->width() - 6);
+        textbook.window->setWidth(textbook.window->width() - 6);
         QTRY_VERIFY(flick->property("width").toReal() < width);
         QTest::qWait(50);
         QVERIFY2(shows250(), qPrintable(QString("first %1 last %2").arg(editor->property("firstLine").toInt()).arg(editor->property("lastLine").toInt())));
-        plain.window->setWidth(560);
+        textbook.window->setWidth(560);
         QTRY_VERIFY(flick->property("width").toReal() < 560);
         QTest::qWait(50);
         QVERIFY2(shows250(), qPrintable(QString("first %1 last %2").arg(editor->property("firstLine").toInt()).arg(editor->property("lastLine").toInt())));
@@ -1858,44 +1661,44 @@ private slots:
     // Paging keeps its column across a short line, and its place on screen.
     void pagingKeepsItsColumnAndPlace()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         // Every line but the first empty, so a page always lands on one.
         QByteArray lines = "0123456789\n" + QByteArray(300, '\n');
-        write(plain.path("root/long.conf"), lines);
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *editor = plain.item("editorView");
+        write(textbook.path("root/long.conf"), lines);
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *editor = textbook.item("editorView");
         auto *area = qobject_cast<QQuickItem *>(editor->property("area").value<QObject *>());
         for (int i = 0; i < 8; ++i)
-            plain.key(Qt::Key_Right);
+            textbook.key(Qt::Key_Right);
         QCOMPARE(area->property("cursorPosition").toInt(), 8);
 
         // Down twice, then up twice: back to the same column, wherever the
         // pages landed on the way.
-        QObject *flick = plain.item("editorFlick");
+        QObject *flick = textbook.item("editorFlick");
         auto onScreen = [&] { return area->property("cursorRectangle").toRectF().y() - flick->property("contentY").toReal(); };
-        plain.key(Qt::Key_PageDown);
+        textbook.key(Qt::Key_PageDown);
         const int line = editor->property("currentLine").toInt();
         const qreal place = onScreen();
         // The cursor keeps its place on screen, page after page.
         for (int i = 0; i < 3; ++i) {
-            plain.key(Qt::Key_PageDown);
+            textbook.key(Qt::Key_PageDown);
             QCOMPARE(onScreen(), place);
         }
         QVERIFY(editor->property("currentLine").toInt() > line);
-        plain.key(Qt::Key_PageUp);
-        plain.key(Qt::Key_PageUp);
-        plain.key(Qt::Key_PageUp);
-        plain.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_PageUp);
         QCOMPARE(area->property("cursorPosition").toInt(), 8);
     }
 
     void shrinkingWindowKeepsCaretInView()
     {
-        PlainWindow plain;
-        write(plain.path("root/long.conf"), QByteArray(200, '\n'));
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *area = plain.item("editorView")->property("area").value<QObject *>();
-        QObject *flick = plain.item("editorFlick");
+        TextbookWindow textbook;
+        write(textbook.path("root/long.conf"), QByteArray(200, '\n'));
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *area = textbook.item("editorView")->property("area").value<QObject *>();
+        QObject *flick = textbook.item("editorFlick");
         area->setProperty("cursorPosition", 150);
         auto caretInView = [&] {
             const QRectF cursor = area->property("cursorRectangle").toRectF();
@@ -1903,29 +1706,29 @@ private slots:
             return cursor.top() >= top && cursor.bottom() <= top + flick->property("height").toReal();
         };
         QTRY_VERIFY(caretInView());
-        plain.window->setHeight(320);
+        textbook.window->setHeight(320);
         QTRY_VERIFY(flick->property("height").toReal() <= 320);
         QTRY_VERIFY(caretInView());
         QCOMPARE(area->property("cursorPosition").toInt(), 150);
 
-        plain.window->setHeight(720);
+        textbook.window->setHeight(720);
         QTRY_VERIFY(flick->property("height").toReal() > 320);
         flick->setProperty("contentY", 0);
         QVERIFY(!caretInView());
-        plain.window->setHeight(320);
+        textbook.window->setHeight(320);
         QTRY_VERIFY(flick->property("height").toReal() <= 320);
         QCOMPARE(flick->property("contentY").toReal(), 0);
     }
 
     void narrowingWindowKeepsUnwrappedCaretInView()
     {
-        PlainWindow plain;
-        write(plain.path("root/long.conf"), QByteArray(400, 'w'));
-        QVERIFY(plain.load("root/long.conf", ""));
-        plain.key(Qt::Key_Z, Qt::AltModifier);
-        QVERIFY(!plain.item("editorView")->property("wrap").toBool());
-        QObject *area = plain.item("editorView")->property("area").value<QObject *>();
-        QObject *flick = plain.item("editorFlick");
+        TextbookWindow textbook;
+        write(textbook.path("root/long.conf"), QByteArray(400, 'w'));
+        QVERIFY(textbook.load("root/long.conf", ""));
+        textbook.key(Qt::Key_Z, Qt::AltModifier);
+        QVERIFY(!textbook.item("editorView")->property("wrap").toBool());
+        QObject *area = textbook.item("editorView")->property("area").value<QObject *>();
+        QObject *flick = textbook.item("editorFlick");
         area->setProperty("cursorPosition", 200);
         auto caretInView = [&] {
             const QRectF cursor = area->property("cursorRectangle").toRectF();
@@ -1933,15 +1736,15 @@ private slots:
             return cursor.left() >= left && cursor.right() <= left + flick->property("width").toReal();
         };
         QTRY_VERIFY(caretInView());
-        plain.window->setWidth(500);
+        textbook.window->setWidth(500);
         QTRY_VERIFY(flick->property("width").toReal() <= 500);
         QTRY_VERIFY(caretInView());
 
-        plain.window->setWidth(900);
+        textbook.window->setWidth(900);
         QTRY_VERIFY(flick->property("width").toReal() > 500);
         flick->setProperty("contentX", 100);
         QVERIFY(!caretInView());
-        plain.window->setWidth(500);
+        textbook.window->setWidth(500);
         QTRY_VERIFY(flick->property("width").toReal() <= 500);
         QCOMPARE(flick->property("contentX").toReal(), 100);
     }
@@ -1950,18 +1753,18 @@ private slots:
     // as in view again.
     void shrinkingKeepsACaretMovedBackIntoView()
     {
-        PlainWindow plain;
-        write(plain.path("root/long.conf"), QByteArray(300, '\n'));
-        QVERIFY(plain.load("root/long.conf", ""));
-        auto *area = qobject_cast<QQuickItem *>(plain.item("editorView")->property("area").value<QObject *>());
-        QObject *flick = plain.item("editorFlick");
+        TextbookWindow textbook;
+        write(textbook.path("root/long.conf"), QByteArray(300, '\n'));
+        QVERIFY(textbook.load("root/long.conf", ""));
+        auto *area = qobject_cast<QQuickItem *>(textbook.item("editorView")->property("area").value<QObject *>());
+        QObject *flick = textbook.item("editorFlick");
         flick->setProperty("contentY", 2000);
         const qreal height = flick->property("height").toReal();
         int position = 0;
         QVERIFY(QMetaObject::invokeMethod(area, "positionAt", Q_RETURN_ARG(int, position), Q_ARG(qreal, 0), Q_ARG(qreal, 2000 + height - 40)));
         area->setProperty("cursorPosition", position);
         QCOMPARE(flick->property("contentY").toReal(), 2000);
-        plain.window->setHeight(plain.window->height() - 200);
+        textbook.window->setHeight(textbook.window->height() - 200);
         QTRY_VERIFY(flick->property("height").toReal() < height);
         const QRectF cursor = area->property("cursorRectangle").toRectF();
         const qreal top = flick->property("contentY").toReal();
@@ -1972,18 +1775,18 @@ private slots:
     // doesn't stop a flick on its way.
     void resizingLeavesAFlickGoing()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray lines;
         for (int i = 0; i < 3000; ++i)
             lines += "line " + QByteArray::number(i) + '\n';
-        write(plain.path("root/long.conf"), lines);
-        QVERIFY(plain.load("root/long.conf", ""));
-        QObject *flick = plain.item("editorFlick");
+        write(textbook.path("root/long.conf"), lines);
+        QVERIFY(textbook.load("root/long.conf", ""));
+        QObject *flick = textbook.item("editorFlick");
         flick->setProperty("contentY", 3000);
         QVERIFY(QMetaObject::invokeMethod(flick, "flick", Q_ARG(qreal, 0), Q_ARG(qreal, -3000)));
         QTRY_VERIFY(flick->property("flicking").toBool());
         const qreal height = flick->property("height").toReal();
-        plain.window->setHeight(plain.window->height() - 40);
+        textbook.window->setHeight(textbook.window->height() - 40);
         QTRY_VERIFY(flick->property("height").toReal() < height);
         QVERIFY(flick->property("flicking").toBool());
         const qreal y = flick->property("contentY").toReal();
@@ -1994,37 +1797,37 @@ private slots:
     // editable doesn't send the cursor to the end.
     void openingALargeFileAnywayStartsAtTheTop()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         QByteArray big;
         while (big.size() <= Document::LargeFileBytes)
             big += "some = setting\n";
-        write(plain.path("root/big.conf"), big);
-        QVERIFY(plain.load("root/big.conf", ""));
-        QCOMPARE(plain.doc.problem(), QString("TooLarge"));
-        plain.doc.openAnyway();
-        auto *area = qobject_cast<QQuickItem *>(plain.item("editorView")->property("area").value<QObject *>());
+        write(textbook.path("root/big.conf"), big);
+        QVERIFY(textbook.load("root/big.conf", ""));
+        QCOMPARE(textbook.doc.problem(), QString("TooLarge"));
+        textbook.doc.openAnyway();
+        auto *area = qobject_cast<QQuickItem *>(textbook.item("editorView")->property("area").value<QObject *>());
         QVERIFY(!area->property("readOnly").toBool());
         QCOMPARE(area->property("cursorPosition").toInt(), 0);
-        QTRY_COMPARE(plain.item("editorFlick")->property("contentY").toReal(), 0);
+        QTRY_COMPARE(textbook.item("editorFlick")->property("contentY").toReal(), 0);
     }
 
     // F3 and Shift+F3 step through matches.
     void f3FindsTheNextMatch()
     {
-        PlainWindow plain;
-        write(plain.path("root/m.conf"), "x one x two x\n");
-        QVERIFY(plain.load("root/m.conf", ""));
-        auto *area = qobject_cast<QQuickItem *>(plain.item("editorView")->property("area").value<QObject *>());
-        plain.key(Qt::Key_F, Qt::ControlModifier);
-        plain.type("x");
-        plain.key(Qt::Key_Escape);
-        QTRY_VERIFY(plain.editorFocused());
+        TextbookWindow textbook;
+        write(textbook.path("root/m.conf"), "x one x two x\n");
+        QVERIFY(textbook.load("root/m.conf", ""));
+        auto *area = qobject_cast<QQuickItem *>(textbook.item("editorView")->property("area").value<QObject *>());
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
+        textbook.type("x");
+        textbook.key(Qt::Key_Escape);
+        QTRY_VERIFY(textbook.editorFocused());
         area->setProperty("cursorPosition", 0);
-        plain.key(Qt::Key_F3);
+        textbook.key(Qt::Key_F3);
         QCOMPARE(area->property("selectionStart").toInt(), 0);
-        plain.key(Qt::Key_F3);
+        textbook.key(Qt::Key_F3);
         QCOMPARE(area->property("selectionStart").toInt(), 6);
-        plain.key(Qt::Key_F3, Qt::ShiftModifier);
+        textbook.key(Qt::Key_F3, Qt::ShiftModifier);
         QCOMPARE(area->property("selectionStart").toInt(), 0);
     }
 
@@ -2032,287 +1835,377 @@ private slots:
     // files where they were scrolled to.
     void savingKeepsTheFilesScrolled()
     {
-        PlainWindow plain;
+        TextbookWindow textbook;
         for (int i = 0; i < 80; ++i)
-            write(plain.path(QString("root/f%1.conf").arg(i, 2, 10, QChar('0'))), "");
-        QVERIFY(plain.load("root/f79.conf", ""));
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.item("fileList")->property("height").toReal() > 200);
-        QObject *list = plain.item("fileList");
+            write(textbook.path(QString("root/f%1.conf").arg(i, 2, 10, QChar('0'))), "");
+        QVERIFY(textbook.load("root/f79.conf", ""));
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.item("fileList")->property("height").toReal() > 200);
+        QObject *list = textbook.item("fileList");
         // Scrolled down to the open file, the last of 82 rows.
         auto top = [&] { return list->property("originY").toReal() - list->property("topMargin").toReal(); };
         QTRY_VERIFY(list->property("contentY").toReal() > top() + 500);
         const qreal scrolled = list->property("contentY").toReal();
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        plain.type("x");
-        plain.key(Qt::Key_S, Qt::ControlModifier);
-        QTRY_COMPARE(read(plain.path("root/f79.conf")), QByteArray("x"));
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        textbook.type("x");
+        textbook.key(Qt::Key_S, Qt::ControlModifier);
+        QTRY_COMPARE(read(textbook.path("root/f79.conf")), QByteArray("x"));
         // Past the watcher's pause, the rows refresh in place.
         QTest::qWait(400);
         QCOMPARE(list->property("contentY").toReal(), scrolled);
-        QCOMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/f79.conf"));
+        QCOMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/f79.conf"));
     }
 
     // A reload from disk doesn't reopen folders or move the keys.
     void aReloadLeavesTheFilesAlone()
     {
-        PlainWindow plain;
-        QDir(plain.path("root")).mkpath("sub");
-        write(plain.path("root/sub/c.conf"), "c\n");
+        TextbookWindow textbook;
+        QDir(textbook.path("root")).mkpath("sub");
+        write(textbook.path("root/sub/c.conf"), "c\n");
         // Opened from the files, a folder up: sub, a.conf, b.conf.
-        QVERIFY(plain.load("", "root"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_Right);
-        plain.key(Qt::Key_Down);
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.doc.path(), plain.path("root/sub/c.conf"));
-        const int sub = plain.files.indexOf(plain.path("root/sub"));
-        QVERIFY(plain.files.isExpanded(sub));
-        plain.key(Qt::Key_Tab, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_Left);
-        plain.key(Qt::Key_Left);
-        QVERIFY(!plain.files.isExpanded(sub));
-        replace(plain.path("root/sub/c.conf"), "changed\n");
-        QTRY_COMPARE(plain.doc.textDocument()->toPlainText(), QString("changed\n"));
+        QVERIFY(textbook.load("", "root"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_Right);
+        textbook.key(Qt::Key_Down);
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.doc.path(), textbook.path("root/sub/c.conf"));
+        const int sub = textbook.files.indexOf(textbook.path("root/sub"));
+        QVERIFY(textbook.files.isExpanded(sub));
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_Left);
+        textbook.key(Qt::Key_Left);
+        QVERIFY(!textbook.files.isExpanded(sub));
+        replace(textbook.path("root/sub/c.conf"), "changed\n");
+        QTRY_COMPARE(textbook.doc.textDocument()->toPlainText(), QString("changed\n"));
         QTest::qWait(300);
-        QVERIFY(!plain.files.isExpanded(plain.files.indexOf(plain.path("root/sub"))));
-        QCOMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/sub"));
+        QVERIFY(!textbook.files.isExpanded(textbook.files.indexOf(textbook.path("root/sub"))));
+        QCOMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/sub"));
     }
 
     // The shortcuts take the keys while they show: typing changes nothing.
     void theShortcutsTakeTheKeys()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.key(Qt::Key_F1);
-        QVERIFY(plain.item("help")->property("visible").toBool());
-        plain.type("q");
-        plain.key(Qt::Key_PageDown);
-        QVERIFY(!plain.doc.modified());
-        plain.key(Qt::Key_F1);
-        QVERIFY(!plain.item("help")->property("visible").toBool());
-        QTRY_VERIFY(plain.editorFocused());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.key(Qt::Key_F1);
+        QVERIFY(textbook.item("help")->property("visible").toBool());
+        textbook.type("q");
+        textbook.key(Qt::Key_PageDown);
+        QVERIFY(!textbook.doc.modified());
+        textbook.key(Qt::Key_F1);
+        QVERIFY(!textbook.item("help")->property("visible").toBool());
+        QTRY_VERIFY(textbook.editorFocused());
 
         // A shortcut that takes the keys elsewhere closes it, rather than
         // leaving it up with typing reaching the text behind.
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_F1);
-        QVERIFY(plain.item("help")->property("visible").toBool());
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.editorFocused());
-        QVERIFY(!plain.item("help")->property("visible").toBool());
-        plain.type("q");
-        QVERIFY(plain.doc.modified());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_F1);
+        QVERIFY(textbook.item("help")->property("visible").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.editorFocused());
+        QVERIFY(!textbook.item("help")->property("visible").toBool());
+        textbook.type("q");
+        QVERIFY(textbook.doc.modified());
     }
 
-    // Go to line reads numbers as the language writes them.
+    // Go to line reads numbers as they're written, grouping and all.
     void goToLineReadsGroupedNumbers()
     {
-        PlainWindow plain;
-        write(plain.path("root/long.conf"), QByteArray(1200, '\n'));
-        QVERIFY(plain.load("root/long.conf", ""));
-        plain.key(Qt::Key_G, Qt::ControlModifier);
-        plain.type("1,000");
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.item("editorView")->property("currentLine").toInt(), 1000);
+        TextbookWindow textbook;
+        write(textbook.path("root/long.conf"), QByteArray(1200, '\n'));
+        QVERIFY(textbook.load("root/long.conf", ""));
+        textbook.key(Qt::Key_G, Qt::ControlModifier);
+        textbook.type("1,000");
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.item("editorView")->property("currentLine").toInt(), 1000);
     }
 
     // Cancelling the unsaved question gives the keys back to the files when
     // a file was picked there.
     void cancellingTheUnsavedQuestionGoesBack()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.type("x");
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_A);
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(plain.item("unsaved")->property("opened").toBool());
-        plain.key(Qt::Key_Escape);
-        QTRY_VERIFY(!plain.item("unsaved")->property("opened").toBool());
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        QCOMPARE(plain.doc.path(), plain.path("root/b.conf"));
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.type("x");
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_A);
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(textbook.item("unsaved")->property("opened").toBool());
+        textbook.key(Qt::Key_Escape);
+        QTRY_VERIFY(!textbook.item("unsaved")->property("opened").toBool());
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        QCOMPARE(textbook.doc.path(), textbook.path("root/b.conf"));
+    }
+
+    void theWindowTitleNamesTheFileAndTheApp()
+    {
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/a.conf", ""));
+        QCOMPARE(textbook.window->title(), QString("a.conf — Textbook"));
+        textbook.type("x");
+        QCOMPARE(textbook.window->title(), QString("● a.conf — Textbook"));
     }
 
     void anUntitledDocumentNeverAsksForAFile()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", ""));
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QVERIFY(plain.window->property("sidebarVisible").toBool());
-        QVERIFY(!plain.item("pickAFile")->property("visible").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", ""));
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(textbook.window->property("sidebarVisible").toBool());
+        QVERIFY(!textbook.item("pickAFile")->property("visible").toBool());
     }
 
     // An untitled document with nothing in it has nothing to lose, even
     // after typing and erasing, so opening a file asks nothing.
     void anEmptyUntitledDocumentIsNotUnsaved()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", "root"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.editorFocused());
-        plain.type("x");
-        QVERIFY(plain.doc.modified());
-        plain.key(Qt::Key_Backspace);
-        QVERIFY(!plain.doc.modified());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", "root"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.editorFocused());
+        textbook.type("x");
+        QVERIFY(textbook.doc.modified());
+        textbook.key(Qt::Key_Backspace);
+        QVERIFY(!textbook.doc.modified());
         // Undo brings the text back, and with it something to lose.
-        plain.key(Qt::Key_Z, Qt::ControlModifier);
-        QVERIFY(plain.doc.modified());
-        plain.key(Qt::Key_Backspace);
-        QVERIFY(!plain.doc.modified());
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_A);
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.doc.path(), plain.path("root/a.conf"));
-        QVERIFY(!plain.item("unsaved")->property("opened").toBool());
+        textbook.key(Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(textbook.doc.modified());
+        textbook.key(Qt::Key_Backspace);
+        QVERIFY(!textbook.doc.modified());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_A);
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.doc.path(), textbook.path("root/a.conf"));
+        QVERIFY(!textbook.item("unsaved")->property("opened").toBool());
     }
 
     void deleteAsksThenMovesToTheTrash()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", "root"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_A);
-        QCOMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/a.conf"));
-        pressDelete(plain.window);
-        QTRY_VERIFY(plain.item("deleteConfirm")->property("opened").toBool());
-        QVERIFY(QFileInfo::exists(plain.path("root/a.conf")));
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(!QFileInfo::exists(plain.path("root/a.conf")));
-        QVERIFY(QFileInfo::exists(plain.path("data/Trash/files/a.conf")));
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", "root"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_A);
+        QCOMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/a.conf"));
+        pressDelete(textbook.window);
+        QTRY_VERIFY(textbook.item("deleteConfirm")->property("opened").toBool());
+        QVERIFY(QFileInfo::exists(textbook.path("root/a.conf")));
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(!QFileInfo::exists(textbook.path("root/a.conf")));
+        QVERIFY(QFileInfo::exists(textbook.path("data/Trash/files/a.conf")));
 
         // Escape keeps it.
-        plain.key(Qt::Key_B);
-        pressDelete(plain.window);
-        QTRY_VERIFY(plain.item("deleteConfirm")->property("opened").toBool());
-        plain.key(Qt::Key_Escape);
-        QTRY_VERIFY(!plain.item("deleteConfirm")->property("opened").toBool());
-        QVERIFY(QFileInfo::exists(plain.path("root/b.conf")));
+        textbook.key(Qt::Key_B);
+        pressDelete(textbook.window);
+        QTRY_VERIFY(textbook.item("deleteConfirm")->property("opened").toBool());
+        textbook.key(Qt::Key_Escape);
+        QTRY_VERIFY(!textbook.item("deleteConfirm")->property("opened").toBool());
+        QVERIFY(QFileInfo::exists(textbook.path("root/b.conf")));
     }
 
     void ctrlNNamesANewFileAndOpensIt()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("", "root"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_N, Qt::ControlModifier);
-        QTRY_VERIFY(plain.item("namePrompt")->property("opened").toBool());
-        plain.type("new.conf");
-        plain.key(Qt::Key_Return);
-        QTRY_COMPARE(plain.doc.path(), plain.path("root/new.conf"));
-        QVERIFY(QFileInfo(plain.path("root/new.conf")).isFile());
-        QTRY_VERIFY(plain.editorFocused());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("", "root"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_N, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.item("namePrompt")->property("opened").toBool());
+        textbook.type("new.conf");
+        textbook.key(Qt::Key_Return);
+        QTRY_COMPARE(textbook.doc.path(), textbook.path("root/new.conf"));
+        QVERIFY(QFileInfo(textbook.path("root/new.conf")).isFile());
+        QTRY_VERIFY(textbook.editorFocused());
 
         // And a folder, which the keys go to.
-        plain.key(Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
-        QTRY_VERIFY(plain.item("namePrompt")->property("opened").toBool());
-        plain.type("themes");
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(QFileInfo(plain.path("root/themes")).isDir());
-        QTRY_COMPARE(plain.sidebar()->property("currentPath").toString(), plain.path("root/themes"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(textbook.item("namePrompt")->property("opened").toBool());
+        textbook.type("themes");
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(QFileInfo(textbook.path("root/themes")).isDir());
+        QTRY_COMPARE(textbook.sidebar()->property("currentPath").toString(), textbook.path("root/themes"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
     }
 
     void modalDialogsBlockWindowShortcuts()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_N, Qt::ControlModifier);
-        QTRY_VERIFY(plain.item("namePrompt")->property("opened").toBool());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_N, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.item("namePrompt")->property("opened").toBool());
 
         // Window shortcuts stay off while a modal dialog is up.
-        plain.key(Qt::Key_F, Qt::ControlModifier);
-        QVERIFY(!plain.item("findBar")->property("visible").toBool());
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QVERIFY(plain.window->property("sidebarVisible").toBool());
-        plain.key(Qt::Key_Slash, Qt::ControlModifier);
-        QCOMPARE(plain.doc.textDocument()->toPlainText(), QString("b\n"));
-        plain.key(Qt::Key_F1);
-        QVERIFY(!plain.item("help")->property("visible").toBool());
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
+        QVERIFY(!textbook.item("findBar")->property("visible").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(textbook.window->property("sidebarVisible").toBool());
+        textbook.key(Qt::Key_Slash, Qt::ControlModifier);
+        QCOMPARE(textbook.doc.textDocument()->toPlainText(), QString("b\n"));
+        textbook.key(Qt::Key_F1);
+        QVERIFY(!textbook.item("help")->property("visible").toBool());
 
-        plain.key(Qt::Key_Escape);
-        QTRY_VERIFY(!plain.item("namePrompt")->property("opened").toBool());
+        textbook.key(Qt::Key_Escape);
+        QTRY_VERIFY(!textbook.item("namePrompt")->property("opened").toBool());
     }
 
     void cancellingUnsavedAfterCtrlNReturnsFocusToSidebar()
     {
-        PlainWindow plain;
-        QVERIFY(plain.load("root/b.conf", ""));
-        plain.type("x");
-        QVERIFY(plain.doc.modified());
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/b.conf", ""));
+        textbook.type("x");
+        QVERIFY(textbook.doc.modified());
 
-        plain.key(Qt::Key_B, Qt::ControlModifier);
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        plain.key(Qt::Key_N, Qt::ControlModifier);
-        QTRY_VERIFY(plain.item("namePrompt")->property("opened").toBool());
-        plain.type("fresh.conf");
-        plain.key(Qt::Key_Return);
-        QTRY_VERIFY(plain.item("unsaved")->property("opened").toBool());
+        textbook.key(Qt::Key_B, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_N, Qt::ControlModifier);
+        QTRY_VERIFY(textbook.item("namePrompt")->property("opened").toBool());
+        textbook.type("fresh.conf");
+        textbook.key(Qt::Key_Return);
+        QTRY_VERIFY(textbook.item("unsaved")->property("opened").toBool());
 
-        plain.key(Qt::Key_Escape);
-        QTRY_VERIFY(!plain.item("unsaved")->property("opened").toBool());
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
+        textbook.key(Qt::Key_Escape);
+        QTRY_VERIFY(!textbook.item("unsaved")->property("opened").toBool());
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+    }
+
+    // At its narrowest, the window still has room for every label and button:
+    // none is squeezed away or runs past what it's in.
+    void everythingFitsTheNarrowestWindow()
+    {
+        TextbookWindow textbook;
+        QVERIFY(textbook.load("root/a.conf", "root"));
+        auto *editor = qobject_cast<QQuickItem *>(textbook.item("editorView"));
+        auto *sidebar = qobject_cast<QQuickItem *>(textbook.item("sidebar"));
+        textbook.window->resize(textbook.window->minimumSize());
+        QTRY_COMPARE(textbook.window->contentItem()->width(), textbook.window->minimumWidth());
+        QTRY_VERIFY(editor->width() >= 200);
+        QVERIFY(sidebar->width() >= 140);
+
+        // Every shown text under an item that isn't inside it, or has so
+        // little room that it's wrapped to more than two lines.
+        auto misfits = [](QQuickItem *in) {
+            QStringList out;
+            QList<QQuickItem *> queue{in};
+            while (!queue.isEmpty()) {
+                QQuickItem *item = queue.takeFirst();
+                if (!item->isVisible())
+                    continue;
+                queue << item->childItems();
+                const QString text = item->property("text").toString();
+                const QRectF at = item->mapRectToItem(in, QRectF(0, 0, item->width(), item->height()));
+                if (!text.isEmpty() && (at.left() < 0 || at.right() > in->width() + .5 || at.width() < 1
+                                        || item->property("lineCount").toInt() > 2))
+                    out << QString("%1 at %2-%3 of %4").arg(text).arg(at.left()).arg(at.right()).arg(in->width());
+            }
+            return out.join(", ");
+        };
+        textbook.key(Qt::Key_Tab, Qt::ControlModifier);
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
+        auto *findBar = qobject_cast<QQuickItem *>(textbook.item("findBar"));
+        auto *field = qobject_cast<QQuickItem *>(textbook.item("findField"));
+        QTRY_VERIFY(findBar->isVisible() && findBar->height() > 0);
+        textbook.type("a");
+        QTRY_COMPARE(misfits(findBar), QString());
+        QVERIFY(field->width() >= 140);
+
+        textbook.key(Qt::Key_Escape);
+        textbook.key(Qt::Key_F1);
+        auto *help = qobject_cast<QQuickItem *>(textbook.item("help"));
+        QTRY_VERIFY(help->isVisible());
+        QTRY_COMPARE(misfits(help), QString());
+        textbook.key(Qt::Key_Escape);
+
+        // The dialog with the most buttons, which keep their distance from
+        // its edge.
+        textbook.type("x");
+        textbook.key(Qt::Key_W, Qt::ControlModifier);
+        QObject *dialog = textbook.item("unsaved");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto *content = dialog->property("contentItem").value<QQuickItem *>();
+        QTRY_COMPARE(misfits(content), QString());
+    }
+
+    void theFindBarCountsWhatItFinds()
+    {
+        TextbookWindow textbook;
+        write(textbook.path("root/r.conf"), "foo one foo\n");
+        QVERIFY(textbook.load("root/r.conf", ""));
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
+        QObject *field = textbook.item("findField");
+        QCOMPARE(field->property("hint").toString(), QString());
+        textbook.type("foo");
+        QCOMPARE(field->property("hint").toString(), QString("2 matches"));
+        textbook.type(" ");
+        QCOMPARE(field->property("hint").toString(), QString("1 match"));
+        textbook.type("x");
+        QCOMPARE(field->property("hint").toString(), QString("No matches"));
+
+        textbook.key(Qt::Key_Backspace);
+        textbook.key(Qt::Key_Backspace);
+        textbook.key(Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(field->property("hint").toString(), QString("2 matches"));
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
+        textbook.key(Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(field->property("hint").toString(), QString("Replaced 2"));
     }
 
     void findBarClearsReplacedHintOnReopenAndFileChange()
     {
-        PlainWindow plain;
-        write(plain.path("root/r.conf"), "foo one foo\n");
-        QVERIFY(plain.load("root/r.conf", ""));
-        QObject *bar = plain.item("findBar");
+        TextbookWindow textbook;
+        write(textbook.path("root/r.conf"), "foo one foo\n");
+        QVERIFY(textbook.load("root/r.conf", ""));
+        QObject *bar = textbook.item("findBar");
 
-        plain.key(Qt::Key_H, Qt::ControlModifier);
+        textbook.key(Qt::Key_H, Qt::ControlModifier);
         QVERIFY(bar->property("visible").toBool());
-        plain.type("foo");
-        plain.key(Qt::Key_Tab);
-        plain.type("bar");
-        plain.key(Qt::Key_Return, Qt::ControlModifier);
+        textbook.type("foo");
+        textbook.key(Qt::Key_Tab);
+        textbook.type("bar");
+        textbook.key(Qt::Key_Return, Qt::ControlModifier);
         QVERIFY(!bar->property("replaced").toString().isEmpty());
 
         // Reopening the bar clears the previous Replace All count.
-        plain.key(Qt::Key_Escape);
-        plain.key(Qt::Key_F, Qt::ControlModifier);
+        textbook.key(Qt::Key_Escape);
+        textbook.key(Qt::Key_F, Qt::ControlModifier);
         QCOMPARE(bar->property("replaced").toString(), QString());
 
         // Opening another file clears it too.
         bar->setProperty("replaced", "Replaced 1");
-        plain.doc.open(plain.path("root/a.conf"));
+        textbook.doc.open(textbook.path("root/a.conf"));
         QCOMPARE(bar->property("replaced").toString(), QString());
     }
 
     void ctrlShiftTabDoesNotOutdent()
     {
-        PlainWindow plain;
-        write(plain.path("root/i.conf"), "    a = 1\n");
-        QVERIFY(plain.load("root/i.conf", ""));
-        QTRY_VERIFY(plain.editorFocused());
+        TextbookWindow textbook;
+        write(textbook.path("root/i.conf"), "    a = 1\n");
+        QVERIFY(textbook.load("root/i.conf", ""));
+        QTRY_VERIFY(textbook.editorFocused());
 
-        plain.key(Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier);
-        QCOMPARE(plain.doc.textDocument()->toPlainText(), QString("    a = 1\n"));
-        plain.key(Qt::Key_Backtab, Qt::ShiftModifier);
-        QCOMPARE(plain.doc.textDocument()->toPlainText(), QString("a = 1\n"));
+        textbook.key(Qt::Key_Backtab, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(textbook.doc.textDocument()->toPlainText(), QString("    a = 1\n"));
+        textbook.key(Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(textbook.doc.textDocument()->toPlainText(), QString("a = 1\n"));
     }
 
     void sidebarEmptyKeysKeepNoSelection()
     {
-        PlainWindow plain;
-        QDir(plain.path("")).mkpath("empty");
-        QVERIFY(plain.load("", "empty"));
-        QTRY_VERIFY(plain.sidebar()->property("treeFocused").toBool());
-        QObject *list = plain.item("fileList");
+        TextbookWindow textbook;
+        QDir(textbook.path("")).mkpath("empty");
+        QVERIFY(textbook.load("", "empty"));
+        QTRY_VERIFY(textbook.sidebar()->property("treeFocused").toBool());
+        QObject *list = textbook.item("fileList");
         QCOMPARE(list->property("currentIndex").toInt(), -1);
 
-        plain.key(Qt::Key_Home);
-        plain.key(Qt::Key_End);
-        plain.key(Qt::Key_PageDown);
-        plain.key(Qt::Key_PageUp);
+        textbook.key(Qt::Key_Home);
+        textbook.key(Qt::Key_End);
+        textbook.key(Qt::Key_PageDown);
+        textbook.key(Qt::Key_PageUp);
         QCOMPARE(list->property("currentIndex").toInt(), -1);
     }
 
@@ -2341,8 +2234,8 @@ private slots:
 
     void picksLanguages()
     {
-        QCOMPARE(Highlighter::languageFor("/h/.config/hypr/bindings.lua", ""), QString("lua"));
-        QCOMPARE(Highlighter::languageFor("/h/.config/hypr/hypridle.conf", ""), QString("conf"));
+        QCOMPARE(Highlighter::languageFor("/h/.config/nvim/init.lua", ""), QString("lua"));
+        QCOMPARE(Highlighter::languageFor("/h/.config/kitty/kitty.conf", ""), QString("conf"));
         QCOMPARE(Highlighter::languageFor("/h/.config/waybar/config.jsonc", ""), QString("jsonc"));
         QCOMPARE(Highlighter::languageFor("/h/.config/waybar/style.css", ""), QString("css"));
         QCOMPARE(Highlighter::languageFor("/h/.bashrc", ""), QString("shell"));
@@ -2553,8 +2446,8 @@ private slots:
         verify("", false);
     }
 
-    // QML calls these from Ctrl+O and Ctrl+S; plain C++ methods it can't.
-    // A portal that owns its name but never answers can't freeze Plain:
+    // QML calls these from Ctrl+O and Ctrl+S; textbook C++ methods it can't.
+    // A portal that owns its name but never answers can't freeze Textbook:
     // asking it, and asking again, return at once.
     void aHungPortalDoesntFreeze()
     {
@@ -2564,14 +2457,14 @@ private slots:
         daemon.start("dbus-daemon", {"--session", "--print-address", "--nofork"});
         QVERIFY(daemon.waitForReadyRead(5000));
         const QString address = QString::fromUtf8(daemon.readLine()).trimmed();
-        QDBusConnection bus = QDBusConnection::connectToBus(address, "plain-test");
+        QDBusConnection bus = QDBusConnection::connectToBus(address, "textbook-test");
         QVERIFY(bus.isConnected());
 
         // A copy of this test program takes the portal's name, then is
         // stopped outright, so nothing on its side answers anything.
         QProcess portal;
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-        environment.insert("PLAIN_HUNG_PORTAL_BUS", address);
+        environment.insert("TEXTBOOK_HUNG_PORTAL_BUS", address);
         portal.setProcessEnvironment(environment);
         portal.start(QCoreApplication::applicationFilePath(), {"hungPortal"});
         QTRY_VERIFY_WITH_TIMEOUT(bus.interface()->isServiceRegistered("org.freedesktop.portal.Desktop"), 10000);
@@ -2589,7 +2482,7 @@ private slots:
 
         portal.kill();
         portal.waitForFinished();
-        QDBusConnection::disconnectFromBus("plain-test");
+        QDBusConnection::disconnectFromBus("textbook-test");
         daemon.kill();
         daemon.waitForFinished();
     }
@@ -2597,7 +2490,7 @@ private slots:
     // The portal aHungPortalDoesntFreeze stops: run only as its helper.
     void hungPortal()
     {
-        const QString address = qEnvironmentVariable("PLAIN_HUNG_PORTAL_BUS");
+        const QString address = qEnvironmentVariable("TEXTBOOK_HUNG_PORTAL_BUS");
         if (address.isEmpty())
             QSKIP("the hung portal's helper, run by aHungPortalDoesntFreeze");
         QDBusConnection portal = QDBusConnection::connectToBus(address, "hung-portal");
@@ -2653,244 +2546,279 @@ private slots:
         daemon.waitForFinished();
     }
 
-    // Theme and translator, from the template.
+    // The theme.
 
-    void themeFallsBack()
+    void themeReadsTheUsersFileFromTheConfigFolder()
     {
-        QTemporaryDir dir;
-        Theme theme(dir.path());
-        QCOMPARE(theme.accent(), QColor("#FFD60A"));
-        QCOMPARE(theme.textSize(), 12);
+        const QByteArray config = qgetenv("XDG_CONFIG_HOME"), data = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_CONFIG_HOME", "/c");
+        qputenv("XDG_DATA_HOME", "/d");
+        QCOMPARE(Theme::userThemes(), QString("/c/dwm-titus/themes.toml"));
+        QCOMPARE(Theme::managedThemes(), QString("/d/dwm-titus/config/themes.toml"));
+        // Relative ones don't count, by the XDG specification.
+        qputenv("XDG_CONFIG_HOME", "c");
+        qunsetenv("XDG_DATA_HOME");
+        QCOMPARE(Theme::userThemes(), QDir::homePath() + "/.config/dwm-titus/themes.toml");
+        QCOMPARE(Theme::managedThemes(), QDir::homePath() + "/.local/share/dwm-titus/config/themes.toml");
+        TextbookWindow::restore("XDG_CONFIG_HOME", config);
+        TextbookWindow::restore("XDG_DATA_HOME", data);
     }
 
-    // Rounding follows Hyprland: asked at start and on each config reload
-    // Hyprland announces, never on a timer.
-    void themeFollowsHyprlandRounding()
+    void themeWithoutFilesIsNord()
     {
         QTemporaryDir dir;
-        write(dir.filePath("rounding"), "4");
-        write(dir.filePath("hyprctl"), "#!/bin/sh\necho \"{\\\"int\\\": $(cat '" + QFile::encodeName(dir.filePath("rounding")) + "')}\"\n");
-        QFile::setPermissions(dir.filePath("hyprctl"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        QLocalServer hyprland;
-        QVERIFY(hyprland.listen(dir.filePath("events.sock")));
-
-        // The theme's folder apart from the fakes: a theme change asks too.
-        QDir(dir.path()).mkpath("state");
-        Theme theme(dir.filePath("state"), nullptr, dir.filePath("hyprctl"), dir.filePath("events.sock"));
-        QTRY_COMPARE(theme.radius(), 4);
-        QTRY_VERIFY(hyprland.hasPendingConnections());
-        QLocalSocket *events = hyprland.nextPendingConnection();
-
-        // Changed without telling anyone: nothing asks again.
-        write(dir.filePath("rounding"), "8");
-        QTest::qWait(1500);
-        QCOMPARE(theme.radius(), 4);
-
-        // Other events don't ask either; a config reload does.
-        events->write("workspace>>2\n");
-        events->flush();
-        QTest::qWait(300);
-        QCOMPARE(theme.radius(), 4);
-        events->write("configreloaded>>\n");
-        events->flush();
-        QTRY_COMPARE(theme.radius(), 8);
+        Theme theme(dir.filePath("themes.toml"), dir.filePath("managed.toml"));
+        QCOMPARE(theme.background(), QColor("#2E3440"));
+        QCOMPARE(theme.surface(), QColor("#434C5E"));
+        QCOMPARE(theme.accent(), QColor("#81A1C1"));
+        QVERIFY(!theme.light());
     }
 
-    // A reload announced while hyprctl is still answering isn't lost: it
-    // may have read the rounding from before.
-    void aReloadDuringARoundingReadIsKept()
+    // Each color comes from the key the panel takes it from, or the one that
+    // stands in for it. These are far enough apart to be left as they are.
+    void themeFollowsThePanelsRoles()
     {
         QTemporaryDir dir;
-        write(dir.filePath("rounding"), "4");
-        // Reads the rounding, then takes its time answering.
-        write(dir.filePath("hyprctl"), "#!/bin/sh\nv=$(cat '" + QFile::encodeName(dir.filePath("rounding"))
-                                           + "')\nsleep 0.25\necho \"{\\\"int\\\": $v}\"\n");
-        QFile::setPermissions(dir.filePath("hyprctl"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        QLocalServer hyprland;
-        QVERIFY(hyprland.listen(dir.filePath("events.sock")));
-        QDir(dir.path()).mkpath("state");
-        Theme theme(dir.filePath("state"), nullptr, dir.filePath("hyprctl"), dir.filePath("events.sock"));
-        QTRY_VERIFY(hyprland.hasPendingConnections());
-        QLocalSocket *events = hyprland.nextPendingConnection();
-        // While the first read sleeps on the old value.
-        QTest::qWait(100);
-        write(dir.filePath("rounding"), "8");
-        events->write("configreloaded>>\n");
-        events->flush();
-        QTRY_COMPARE_WITH_TIMEOUT(theme.radius(), 8, 3000);
+        write(dir.filePath("themes.toml"),
+              "[active]\ntheme = \"mine\" # not other\n\n[theme.other]\nterm_bg = \"#FFFFFF\"\n\n"
+              "[theme.mine] # the one\nterm_bg = \"#000000\"\nterm_bg = \"#FFFFFF\"\nnormbgcolor=\"#101010\"\n"
+              "normfgcolor = \"#F0F0F0\"  # text\nselfgcolor = \"#FFFFFF\"\nselbordercolor = \"#00FFFF\"\n"
+              "term_color1 = \"#FF9999\"\nterm_color2 = \"#99FF99\"\nterm_color3 = \"#FFFF99\"\n"
+              "term_color4 = \"#9999FF\"\nterm_color5 = \"#FF99FF\"\nterm_color6 = \"oops\"\n");
+        Theme theme(dir.filePath("themes.toml"), dir.filePath("managed.toml"));
+        QCOMPARE(theme.background(), QColor("#000000"));
+        QCOMPARE(theme.surface(), QColor("#101010"));
+        QCOMPARE(theme.foreground(), QColor("#F0F0F0"));
+        QCOMPARE(theme.brightForeground(), QColor("#FFFFFF"));
+        QCOMPARE(theme.accent(), QColor("#00FFFF"));
+        QCOMPARE(theme.accentText(), QColor("#00FFFF"));
+        QCOMPARE(theme.accentForeground(), QColor("#000000"));
+        QCOMPARE(theme.red(), QColor("#FF9999"));
+        QCOMPARE(theme.green(), QColor("#99FF99"));
+        QCOMPARE(theme.yellow(), QColor("#FFFF99"));
+        QCOMPARE(theme.blue(), QColor("#9999FF"));
+        QCOMPARE(theme.magenta(), QColor("#FF99FF"));
+        // Not a color, so the accent stands in.
+        QCOMPARE(theme.cyan(), QColor("#00FFFF"));
+        QVERIFY(!theme.light());
     }
 
-    // Startup asks hyprctl once, not twice in a row.
-    void themeAsksHyprctlOnceAtStartup()
+    // The palette from before themes had names, and a name no theme has.
+    void themeReadsTheUnnamedPalette()
     {
-        QTemporaryDir dir, logDir;
-        const QString log = logDir.filePath("calls");
-        write(dir.filePath("hyprctl"),
-              "#!/bin/sh\necho x >> '" + QFile::encodeName(log) + "'\nsleep 0.05\necho '{\"int\": 6}'\n");
-        QFile::setPermissions(dir.filePath("hyprctl"), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        QDir(dir.path()).mkpath("state");
-        Theme theme(dir.filePath("state"), nullptr, dir.filePath("hyprctl"), dir.filePath("missing.sock"));
-        QTRY_COMPARE(theme.radius(), 6);
+        QTemporaryDir dir;
+        const QString file = dir.filePath("themes.toml");
+        write(file, "[colors]\nnormbgcolor = \"#101010\"\nselbordercolor = \"#00FFFF\"\n");
+        auto palette = Theme::readPalette(file);
+        QVERIFY(palette);
+        QCOMPARE(palette->colors.value("normbgcolor"), QColor("#101010"));
+        Theme theme(file, dir.filePath("managed.toml"));
+        QCOMPARE(theme.background(), QColor("#101010"));
+
+        write(file, "[active]\ntheme = \"gone\"\n[theme.nord]\nterm_bg = \"#101010\"\n");
+        palette = Theme::readPalette(file);
+        QVERIFY(palette);
+        QVERIFY(palette->colors.isEmpty());
+
+        write(file, "# nothing set\n");
+        QVERIFY(!Theme::readPalette(file));
+        QVERIFY(!Theme::readPalette(dir.path()));
+        QVERIFY(!Theme::readPalette(dir.filePath("missing.toml")));
+        // A pipe would keep the window from ever opening.
+        QCOMPARE(::mkfifo(QFile::encodeName(dir.filePath("pipe")).constData(), 0600), 0);
+        QVERIFY(!Theme::readPalette(dir.filePath("pipe")));
+    }
+
+    void themeFollowsTheFileLive()
+    {
+        QTemporaryDir dir;
+        const QString user = dir.filePath("config/dwm-titus/themes.toml"), managed = dir.filePath("data/themes.toml");
+        QDir(dir.path()).mkpath("data");
+        write(managed, onlyBackground("#000001"));
+        Theme theme(user, managed);
+        QSignalSpy changed(&theme, &Theme::changed);
+        QCOMPARE(theme.background(), QColor("#000001"));
+
+        // The managed copy counts while the user has none, and theirs takes
+        // over once it's there, along with the folders it's in.
+        replace(managed, onlyBackground("#000002"));
+        QTRY_COMPARE(theme.background(), QColor("#000002"));
+        QDir(dir.path()).mkpath("config/dwm-titus");
+        write(user, onlyBackground("#000003"));
+        QTRY_COMPARE(theme.background(), QColor("#000003"));
+
+        // Written in place, and replaced, more than once.
+        write(user, onlyBackground("#000004"));
+        QTRY_COMPARE(theme.background(), QColor("#000004"));
+        replace(user, onlyBackground("#000005"));
+        QTRY_COMPARE(theme.background(), QColor("#000005"));
+        replace(user, onlyBackground("#FFFFF6") + "dark_mode = false\n");
+        QTRY_COMPARE(theme.background(), QColor("#FFFFF6"));
+        QVERIFY(theme.light());
+
+        // A change that isn't to the colors announces nothing.
         QTest::qWait(200);
-        QCOMPARE(read(log).count('\n'), 1);
+        changed.clear();
+        replace(user, onlyBackground("#FFFFF6") + "dark_mode = false\ngtk_theme = \"Nordic\"\n");
+        QTest::qWait(300);
+        QCOMPARE(changed.count(), 0);
+
+        QVERIFY(QFile::remove(user));
+        QTRY_COMPARE(theme.background(), QColor("#000002"));
+        QVERIFY(!theme.light());
     }
 
-    // The display panel's Text size: the user's override, else the theme's.
-    void themeFollowsTheDesktopTextSize()
+    // Other files coming and going beside the theme's folder don't put its
+    // change off.
+    void themeChangesInABusyFolder()
     {
         QTemporaryDir dir;
-        QDir(dir.path()).mkpath("theme");
-        write(dir.path() + "/theme/shell.toml",
-              "[bar]\nbase-size = 99\n\n[font]\n# base-size = 20\nbase-size = 13\n");
-        Theme theme(dir.path());
-        QCOMPARE(theme.textSize(), 13);
-
-        write(dir.path() + "/shell.toml", "[font]\nbase-size = 16\n");
-        QTRY_COMPARE(theme.textSize(), 16);
-        QFile::remove(dir.path() + "/shell.toml");
-        QTRY_COMPARE(theme.textSize(), 13);
+        QDir(dir.path()).mkpath("dwm-titus");
+        const QString file = dir.filePath("dwm-titus/themes.toml");
+        write(file, onlyBackground("#000001"));
+        Theme theme(file, dir.filePath("managed.toml"));
+        int written = 0;
+        QTimer busy;
+        connect(&busy, &QTimer::timeout, this, [&] { write(dir.filePath(QString("other%1").arg(++written)), "x"); });
+        busy.start(20);
+        replace(file, onlyBackground("#000002"));
+        QTRY_COMPARE_WITH_TIMEOUT(theme.background(), QColor("#000002"), 2000);
+        QVERIFY(written > 0);
     }
 
-    void translatorFallsBackToEnglish()
+    // A themes.toml linked from a dotfiles folder, changed there.
+    void themeFollowsALinkedFile()
     {
         QTemporaryDir dir;
-        Translator translator(dir.path() + "/language", dir.path());
-        QCOMPARE(translator.language(), QString("en"));
-        QVERIFY(translator.translate("Main", "Save").isNull());
-    }
-
-    // 21 is "one" in Russian but plural in English, so the find bar's English
-    // fallback must count by English rules, not show "21 match".
-    void translatorCountsAFallbackByItsOwnLanguage()
-    {
-        LocaleGuard guard;
-        QTemporaryDir dir;
-        write(dir.path() + "/language", "ru\n");
-        write(dir.path() + "/en.json", R"({"%n matches": {"one": "%n match", "other": "%n matches"}})");
-        write(dir.path() + "/ru.json",
-              R"({"%n files": {"one": "%n файл", "few": "%n файла", "many": "%n файлов", "other": "%n файла"}})");
-        Translator translator(dir.path() + "/language", dir.path());
-        QCOMPARE(translator.translate("Main", "%n files", nullptr, 21), QString("%n файл"));
-        QCOMPARE(translator.translate("Main", "%n files", nullptr, 25), QString("%n файлов"));
-        QCOMPARE(translator.translate("FindBar", "%n matches", nullptr, 21), QString("%n matches"));
-        QCOMPARE(translator.translate("FindBar", "%n matches", nullptr, 1), QString("%n match"));
-    }
-
-    // A first language pick can create ~/.config/omarchy itself.
-    void translatorFollowsAFirstPickThatCreatesItsDirectory()
-    {
-        LocaleGuard guard;
-        QTemporaryDir dir;
-        write(dir.path() + "/da.json", R"({"Save": "Gem"})");
-        const QString language = dir.path() + "/config/omarchy/language";
-        Translator translator(language, dir.path());
-        QCOMPARE(translator.language(), QString("en"));
-
-        QVERIFY(QDir().mkpath(QFileInfo(language).absolutePath()));
-        write(language, "da\n");
-        QTRY_COMPARE(translator.language(), QString("da"));
-        QCOMPARE(translator.translate("Main", "Save"), QString("Gem"));
-    }
-
-    // The catalogs.
-
-    void englishCatalogMatchesTheSources() {
-        // en.json is the source translators work from: every text the
-        // sources translate is in it, as itself or (when a count is passed)
-        // as its English plural forms, and nothing else is.
-        QStringList problems;
-        const QMap<QString, bool> used = translatables(sourceFolder(), &problems);
-        QVERIFY(used.size() > 70);
-        QVERIFY(used.value("%n matches"));
-        QVERIFY(used.value("Replaced %n"));
-        const QJsonObject english = readCatalog(sourceFolder() + "/i18n/en.json", &problems);
-        for (auto it = used.begin(); it != used.end(); ++it) {
-            const QJsonValue value = english.value(it.key());
-            if (value.isUndefined())
-                problems << "missing from en.json: " + it.key();
-            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
-                                    || value.toObject().value("other").toString() != it.key()))
-                problems << "counted, so needs its one and other forms: " + it.key();
-            else if (!it.value() && value.toString() != it.key())
-                problems << "should be itself: " + it.key();
+        QDir(dir.path()).mkpath("dotfiles");
+        QDir(dir.path()).mkpath("config");
+        const QString file = dir.filePath("dotfiles/themes.toml"), link = dir.filePath("config/themes.toml");
+        write(file, onlyBackground("#000001"));
+        QVERIFY(QFile::link(file, link));
+        Theme theme(link, dir.filePath("managed.toml"));
+        QCOMPARE(theme.background(), QColor("#000001"));
+        for (const char *color : {"#000002", "#000003"}) {
+            replace(file, onlyBackground(color));
+            QTRY_COMPARE(theme.background(), QColor(color));
         }
-        for (const QString &key : english.keys())
-            if (!used.contains(key))
-                problems << "in en.json but no source translates it: " + key;
-        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
-    void sourceScanRefusesABuiltText() {
+    // A theme change recolors the open file's code, not only the window.
+    void aThemeChangeRecolorsTheCode()
+    {
+        TextbookWindow textbook;
+        write(textbook.path("root/a.conf"), "# note\n");
+        QVERIFY(textbook.load("root/a.conf", ""));
+        auto comment = [&] {
+            return textbook.doc.textDocument()->firstBlock().layout()->formats().first().format.foreground().color();
+        };
+        for (const char *name : {"dracula", "rosepine-dawn"}) {
+            const QColor background = themeKeys(name).value("term_bg");
+            replace(textbook.path("themes.toml"), withActive(name));
+            QTRY_COMPARE(textbook.window->color(), background);
+            QCOMPARE(comment(), textbook.theme.secondaryForeground());
+        }
+    }
+
+    void everyThemeIsReadable_data()
+    {
+        QTest::addColumn<bool>("light");
+        const QStringList dark{"nord", "dracula", "gruvbox", "catppuccin", "tokyonight", "onedark", "solarized",
+                               "rosepine", "everforest", "monochrome"};
+        const QStringList light{"catppuccin-latte", "gruvbox-light", "solarized-light", "rosepine-dawn", "tokyonight-day"};
+        for (const QString &name : dark)
+            QTest::newRow(qPrintable(name)) << false;
+        for (const QString &name : light)
+            QTest::newRow(qPrintable(name)) << true;
+    }
+
+    // In every theme dwm-titus ships, each text color has the 4.5:1 contrast
+    // WCAG asks for on everything the window draws it on, and the kinds of
+    // code stay apart from each other and from plain text.
+    void everyThemeIsReadable()
+    {
+        QFETCH(bool, light);
+        const QString name = QTest::currentDataTag();
         QTemporaryDir dir;
-        write(dir.filePath("Saved.qml"), "Label { text: qsTr(\"Saved \" + name); tip: qsTr(\"Saved\", \"\", count) }\n");
-        QStringList problems;
-        const QMap<QString, bool> used = translatables(dir.path(), &problems);
-        QCOMPARE(used.keys(), QStringList{"Saved"});
-        QVERIFY(used.value("Saved"));
-        QCOMPARE(problems.size(), 1);
-        QVERIFY2(problems.first().startsWith("Saved.qml: not a literal: qsTr(\"Saved \" + name)"), qPrintable(problems.first()));
-    }
+        write(dir.filePath("themes.toml"), withActive(name.toLatin1()));
+        const Theme theme(dir.filePath("themes.toml"), dir.filePath("managed.toml"));
+        const auto keys = themeKeys(name.toLatin1());
+        QCOMPARE(theme.light(), light);
+        QCOMPARE(theme.background(), keys.value("term_bg"));
+        QCOMPARE(theme.surface(), keys.value("normbgcolor"));
+        QCOMPARE(theme.accent(), keys.value("selbordercolor"));
 
-    void catalogsMatchTheEnglishOne() {
-        QStringList problems = catalogProblems(sourceFolder() + "/i18n");
-        // Every language has its catalog, empty until the sync fills it: the
-        // sync only changes catalogs that exist, and only these are compiled in.
-        for (const QString &code : languageCodes())
-            if (!QFileInfo::exists(sourceFolder() + "/i18n/" + code + ".json"))
-                problems << code + ".json: missing";
-        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
-    }
+        const QColor background = theme.background(), surface = theme.surface(), accent = theme.accent();
+        const QColor text = theme.foreground(), line = tinted(background, text, .05);
+        const QMap<QString, QPair<QColor, QList<QColor>>> drawn{
+            {"text", {text, {background, line, surface, tinted(surface, text, .04), tinted(surface, text, .08),
+                             tinted(surface, text, .14), tinted(background, text, .12),
+                             tinted(background, theme.red(), .14), tinted(background, accent, .14)}}},
+            {"bright text", {theme.brightForeground(), {background, surface, tinted(background, accent, .35),
+                                                        tinted(background, accent, .22), tinted(surface, accent, .22),
+                                                        tinted(surface, accent, .25), tinted(surface, accent, .3)}}},
+            {"quiet text", {theme.secondaryForeground(), {background, line}}},
+            {"quiet text beside", {theme.surfaceSecondaryForeground(), {surface, tinted(surface, text, .08)}}},
+            {"text on the accent", {theme.accentForeground(), {accent, theme.accentHovered(), theme.accentPressed()}}},
+            {"text in the accent", {theme.accentText(), {background}}},
+            {"red", {theme.red(), {background}}},
+            {"green", {theme.green(), {background, line}}},
+            {"yellow", {theme.yellow(), {background, line}}},
+            {"blue", {theme.blue(), {background, line}}},
+            {"magenta", {theme.magenta(), {background, line}}},
+            {"cyan", {theme.cyan(), {background, line}}},
+        };
+        QStringList faint;
+        for (auto it = drawn.begin(); it != drawn.end(); ++it)
+            for (const QColor &under : it->second)
+                if (const double ratio = contrast(it->first, under); ratio < 4.5)
+                    faint << QString("%1 %2 on %3: %4").arg(it.key(), it->first.name(), under.name()).arg(ratio);
+        QVERIFY2(faint.isEmpty(), qPrintable(faint.join('\n')));
 
-    void catalogChecksCatchBrokenTranslations() {
-        QTemporaryDir dir;
-        write(dir.filePath("en.json"), R"({"Open": "Open", "Open %1": "Open %1",
-                                              "%Ln items": {"one": "%Ln item", "other": "%Ln items"},
-                                              "%Ln items in %1": {"one": "%Ln item in %1", "other": "%Ln items in %1"}})");
-        // Polish needs one, few, many and other; a form may say "one" in
-        // words, but not drop the document.
-        write(dir.filePath("pl.json"), R"({"Open": "Otwórz", "Open %1": "Otwórz",
-                                              "%Ln items": {"one": "jeden element", "few": "%Ln elementy", "other": "%Ln elementu"},
-                                              "%Ln items in %1": {"one": "jeden element", "few": "%Ln elementy w %1",
-                                                                  "many": "%Ln elementów w %1", "other": "%Ln elementu w %1"}})");
-        write(dir.filePath("da.json"), R"({"Open": " ", "Open %1": "Åbn %1",
-                                              "%Ln items": {"one": "ét element", "other": "  "},
-                                              "%Ln items in %1": {"one": "%Ln element i %1", "other": "%Ln elementer i %1"}})");
-        // German hasn't caught up yet: one string still to translate and one
-        // the English has since dropped.
-        write(dir.filePath("de.json"), R"({"Open": "Öffnen", "Opened": "Geöffnet"})");
-        write(dir.filePath("xx.json"), "{}");
-        QStringList problems = catalogProblems(dir.path());
-        problems.sort();
-        QCOMPARE(problems, QStringList({"da: %Ln items: other needs a translation",
-                                        "da: Open: needs a translation",
-                                        "pl: %Ln items in %1: one has other placeholders than the English",
-                                        "pl: %Ln items: needs exactly the plural forms few, many, one, other",
-                                        "pl: Open %1: has other placeholders than the English",
-                                        "xx.json: not one of Omarchy's language codes"}));
-    }
-
-    void everyCatalogIsCompiledIn() {
-        QFile resources(sourceFolder() + "/resources.qrc");
-        QVERIFY(resources.open(QIODevice::ReadOnly));
-        const QString listed = QString::fromUtf8(resources.readAll());
-        QStringList left;
-        for (const QString &name : QDir(sourceFolder() + "/i18n").entryList({"*.json"}, QDir::Files))
-            if (!listed.contains("<file>i18n/" + name + "</file>"))
-                left << name;
-        QVERIFY2(left.isEmpty(), qPrintable("not in resources.qrc: " + left.join(", ")));
+        const QList<QColor> code{text, theme.secondaryForeground(), theme.green(), theme.yellow(), theme.blue(),
+                                 theme.magenta(), theme.cyan()};
+        for (int a = 0; a < code.size(); ++a)
+            for (int b = a + 1; b < code.size(); ++b)
+                QVERIFY2(code[a] != code[b], qPrintable(code[a].name()));
     }
 
 private:
-    // A Translator sets the app's default locale and layout direction.
-    struct LocaleGuard {
-        QLocale locale;
-        Qt::LayoutDirection direction = QGuiApplication::layoutDirection();
-        ~LocaleGuard()
-        {
-            QLocale::setDefault(locale);
-            QGuiApplication::setLayoutDirection(direction);
-        }
-    };
+    // A themes.toml whose active theme sets a background and nothing else.
+    static QByteArray onlyBackground(const QByteArray &color)
+    {
+        return "[active]\ntheme = \"mine\"\n[theme.mine]\nterm_bg = \"" + color + "\"\n";
+    }
+
+    // dwm-titus's own themes with one of them active, and that one's colors.
+    static QByteArray withActive(const QByteArray &name)
+    {
+        return "[active]\ntheme = \"" + name + "\"\n" + read(QFINDTESTDATA("themes.toml"));
+    }
+    static QHash<QString, QColor> themeKeys(const QByteArray &name)
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("themes.toml"), withActive(name));
+        return Theme::readPalette(dir.filePath("themes.toml"))->colors;
+    }
+
+    // What a color drawn at an opacity over another comes out as.
+    static QColor tinted(const QColor &under, const QColor &over, double opacity)
+    {
+        auto channel = [&](double below, double above) { return below + (above - below) * opacity; };
+        return QColor::fromRgbF(channel(under.redF(), over.redF()), channel(under.greenF(), over.greenF()),
+                                channel(under.blueF(), over.blueF()));
+    }
+
+    // The WCAG contrast ratio.
+    static double contrast(const QColor &a, const QColor &b)
+    {
+        auto luminance = [](const QColor &c) {
+            auto linear = [](double v) { return v <= .04045 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); };
+            return .2126 * linear(c.redF()) + .7152 * linear(c.greenF()) + .0722 * linear(c.blueF());
+        };
+        const double x = luminance(a), y = luminance(b);
+        return (std::max(x, y) + .05) / (std::min(x, y) + .05);
+    }
 
     static void write(const QString &path, const QByteArray &contents)
     {
@@ -2908,10 +2836,10 @@ private:
 
     // Main.qml as main.cpp loads it, over a folder with a.conf and b.conf
     // in root/, with settings and the trash kept in the temporary folder.
-    struct PlainWindow {
+    struct TextbookWindow {
         QTemporaryDir dir;
         QByteArray config = qgetenv("XDG_CONFIG_HOME"), data = qgetenv("XDG_DATA_HOME");
-        Theme theme{dir.path()};
+        Theme theme{dir.filePath("themes.toml"), dir.filePath("managed.toml")};
         Document doc;
         Editing editing{&doc};
         PortalFilePicker picker;
@@ -2921,7 +2849,7 @@ private:
         QQuickWindow *window = nullptr;
         int startLine = 0;
 
-        PlainWindow()
+        TextbookWindow()
         {
             QDir(dir.path()).mkpath("root");
             QDir(dir.path()).mkpath("data");
@@ -2931,7 +2859,7 @@ private:
             qputenv("XDG_DATA_HOME", QFile::encodeName(path("data")));
             doc.setTheme(&theme);
         }
-        ~PlainWindow()
+        ~TextbookWindow()
         {
             delete window;
             restore("XDG_CONFIG_HOME", config);
@@ -3045,5 +2973,5 @@ private:
     }
 };
 
-QTEST_MAIN(PlainTests)
-#include "plain_tests.moc"
+QTEST_MAIN(TextbookTests)
+#include "textbook_tests.moc"

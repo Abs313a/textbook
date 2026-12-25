@@ -78,18 +78,20 @@ Rectangle {
             GridLayout {
                 id: grid
                 width: list.width
-                columns: 2
-                rowSpacing: 10
+                // In a narrow window, what a key does goes below it.
+                readonly property bool stacked: list.width < 400
+                columns: stacked ? 1 : 2
+                rowSpacing: stacked ? 2 : 10
                 columnSpacing: 28
                 Repeater {
                     model: overlay.shortcuts
                     delegate: Label {
                         required property var modelData
                         required property int index
-                        Layout.row: index
+                        Layout.row: grid.stacked ? index * 2 : index
                         Layout.column: 0
                         text: modelData[0]
-                        color: theme.accent
+                        color: theme.accentText
                     }
                 }
                 Repeater {
@@ -97,9 +99,10 @@ Rectangle {
                     delegate: Label {
                         required property var modelData
                         required property int index
-                        Layout.row: index
-                        Layout.column: 1
+                        Layout.row: grid.stacked ? index * 2 + 1 : index
+                        Layout.column: grid.stacked ? 0 : 1
                         Layout.fillWidth: true
+                        Layout.bottomMargin: grid.stacked ? 10 : 0
                         // Wrapped, rather than run past the panel's edge.
                         wrapMode: Text.Wrap
                         text: modelData[1]

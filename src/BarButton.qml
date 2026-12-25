@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// A small text button for the find bar, at the desktop's text size: a label
+// A small text button for the find bar, at the interface's text size: a label
 // with a faint hover, and a fill while checked (match case).
 Item {
     id: button
@@ -24,7 +24,6 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: Math.min(4, theme.radius)
         color: button.checked ? win.tint(theme.accent, 0.25)
              : area.pressed ? win.tint(theme.foreground, 0.14)
              : area.containsMouse ? win.tint(theme.foreground, 0.08) : "transparent"

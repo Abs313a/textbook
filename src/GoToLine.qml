@@ -12,7 +12,7 @@ Popup {
     focus: true
     padding: 16
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-    // There and gone at once: Plain animates nothing.
+    // There and gone at once: Textbook animates nothing.
     enter: Transition {}
     exit: Transition {}
     // Focused as it starts to show, so a quick Ctrl+G 1 2 Enter lands every
@@ -38,8 +38,8 @@ Popup {
         }
     }
 
-    // Read as the validator reads it: in the language's own digits and
-    // grouping, so 1,000 is line 1000, not 1.
+    // Read as the validator reads it, with its grouping, so 1,000 is line
+    // 1000, not 1.
     function go() {
         let line = NaN
         try {

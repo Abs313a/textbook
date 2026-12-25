@@ -1,7 +1,7 @@
 import QtQuick
 
-// A compact text field at the desktop's text size, for the find bar. Not a
-// Material TextField, whose floating label and 56px height dwarf a 12px
+// A compact text field at the interface's text size, for the find bar. Not a
+// Material TextField, whose floating label and 56px height dwarf a 13px
 // editor; the placeholder sits inside and disappears as you type.
 TextInput {
     id: field
@@ -11,11 +11,8 @@ TextInput {
     property string hint
     property color hintColor: theme.secondaryForeground
 
-    // Room for the hint at its end, which is the left in a right-to-left
-    // window, where the hint's anchor is mirrored but padding isn't.
-    readonly property real endPadding: hint.length > 0 ? hintLabel.implicitWidth + 16 : 8
-    leftPadding: LayoutMirroring.enabled ? endPadding : 8
-    rightPadding: LayoutMirroring.enabled ? 8 : endPadding
+    leftPadding: 8
+    rightPadding: hint.length > 0 ? hintLabel.implicitWidth + 16 : 8
     topPadding: 5
     bottomPadding: 5
     verticalAlignment: TextInput.AlignVCenter
@@ -31,7 +28,6 @@ TextInput {
         z: -1
         anchors.fill: parent
         color: theme.background
-        radius: Math.min(4, theme.radius)
         border.width: 1
         border.color: field.activeFocus ? theme.accent : win.tint(theme.foreground, 0.2)
     }

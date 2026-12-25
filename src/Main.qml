@@ -8,22 +8,23 @@ ApplicationWindow {
     id: win
     width: 980
     height: 720
-    minimumWidth: 480
+    // Room for the find bar beside the files, and for a dialog's buttons.
+    minimumWidth: 360
     minimumHeight: 320
     visible: true
-    title: (doc.modified ? "● " : "") + doc.fileName + " — " + qsTr("Text Editor")
+    title: (doc.modified ? "● " : "") + doc.fileName + " — Textbook"
     color: theme.background
-    // The chrome (banner, dialogs, labels) at the desktop's text size too.
+    // The chrome (banner, dialogs, labels) in one size, Ctrl+Plus or not.
     font.pixelSize: theme.textSize
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
     Material.foreground: theme.foreground
     Material.background: theme.background
-    Material.roundedScale: theme.radius
+    Material.roundedScale: Material.NotRounded
 
     property bool helpVisible: false
-    // The files beside the text: hidden until asked for, unless Plain was
+    // The files beside the text: hidden until asked for, unless Textbook was
     // opened on a folder. Not remembered, so as $EDITOR it's one file.
     property bool sidebarVisible: false
     // What to do once the unsaved-changes question is answered: "close",
@@ -38,9 +39,9 @@ ApplicationWindow {
 
     Settings {
         id: settings
-        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/plain/settings.conf"
-        // Px above or below the desktop's text size, so the editor keeps
-        // following Omarchy's Text size slider after Ctrl+Plus or Ctrl+Minus.
+        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/textbook/settings.conf"
+        // Px above or below the interface's text size, set with Ctrl+Plus and
+        // Ctrl+Minus.
         property int zoom: 0
         property bool wrap: true
     }
@@ -110,7 +111,7 @@ ApplicationWindow {
         request("openPath")
     }
 
-    // Shows the files of the folder Plain was opened on, or else the open
+    // Shows the files of the folder Textbook was opened on, or else the open
     // file's, with the open file picked out.
     // From C++, as a path: a URL's string keeps # and % escaped.
     readonly property string home: homePath
@@ -222,119 +223,108 @@ ApplicationWindow {
         }
     }
 
-    // Right-to-left languages mirror the chrome; the text keeps its own
-    // direction line by line.
-    Item {
+    RowLayout {
         anchors.fill: parent
-        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
-        LayoutMirroring.childrenInherit: true
+        spacing: 0
 
-        RowLayout {
-            anchors.fill: parent
+        Sidebar {
+            id: sidebar
+            objectName: "sidebar"
+            visible: win.sidebarVisible
+            Layout.fillHeight: true
+            Layout.preferredWidth: fittingWidth
+            onOpenRequested: function(path) { win.openPath(path) }
+            onProblem: function(message) { pickerError.text = message }
+            onDeleteRequested: function(path) { deleteConfirm.ask(path) }
+            onRenameRequested: function(path) { namePrompt.askRename(path) }
+            onHideRequested: win.hideSidebar()
+            onDone: editor.focusText()
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             spacing: 0
 
-            Sidebar {
-                id: sidebar
-                objectName: "sidebar"
-                visible: win.sidebarVisible
-                Layout.fillHeight: true
-                Layout.preferredWidth: preferredWidth
-                onOpenRequested: function(path) { win.openPath(path) }
-                onProblem: function(message) { pickerError.text = message }
-                onDeleteRequested: function(path) { deleteConfirm.ask(path) }
-                onRenameRequested: function(path) { namePrompt.askRename(path) }
-                onHideRequested: win.hideSidebar()
+            Banner {
+                Layout.fillWidth: true
+                onSaveAsRequested: win.saveAs()
                 onDone: editor.focusText()
             }
 
-            ColumnLayout {
+            Label {
+                id: pickerError
+                Layout.fillWidth: true
+                Layout.margins: 10
+                visible: text.length > 0
+                textFormat: Text.PlainText
+                color: theme.red
+                wrapMode: Text.Wrap
+                MouseArea { anchors.fill: parent; onClicked: pickerError.text = "" }
+            }
+
+            FindBar {
+                id: findBar
+                objectName: "findBar"
+                Layout.fillWidth: true
+                editor: editor
+            }
+
+            EditorView {
+                id: editor
+                objectName: "editorView"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 0
+                fontSize: win.textSize
+                wrap: settings.wrap
 
-                Banner {
-                    Layout.fillWidth: true
-                    onSaveAsRequested: win.saveAs()
-                    onDone: editor.focusText()
-                }
-
+                // Opened on a folder, nothing is open until a file is
+                // picked. Textbook without a file is an untitled document
+                // to type in, so it says nothing there.
                 Label {
-                    id: pickerError
-                    Layout.fillWidth: true
-                    Layout.margins: 10
-                    visible: text.length > 0
-                    textFormat: Text.PlainText
-                    color: theme.red
-                    wrapMode: Text.Wrap
-                    MouseArea { anchors.fill: parent; onClicked: pickerError.text = "" }
-                }
-
-                FindBar {
-                    id: findBar
-                    objectName: "findBar"
-                    Layout.fillWidth: true
-                    editor: editor
-                }
-
-                EditorView {
-                    id: editor
-                    objectName: "editorView"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    fontSize: win.textSize
-                    wrap: settings.wrap
-                    LayoutMirroring.enabled: false
-                    LayoutMirroring.childrenInherit: true
-
-                    // Opened on a folder, nothing is open until a file is
-                    // picked. Plain without a file is an untitled document
-                    // to type in, so it says nothing there.
-                    Label {
-                        objectName: "pickAFile"
-                        anchors.centerIn: parent
-                        visible: startFolder.length > 0 && win.sidebarVisible && doc.path.length === 0 && editor.area.length === 0
-                        text: qsTr("Pick a file")
-                        color: theme.secondaryForeground
-                        opacity: 0.7
-                    }
-                }
-
-                Footer {
-                    Layout.fillWidth: true
-                    sidebarButton: !win.sidebarVisible
-                    onSidebarRequested: win.showSidebar(true)
-                    onSaveRequested: win.save()
-                    onOpenRequested: win.request("open")
-                    onHelpRequested: win.helpVisible = !win.helpVisible
+                    objectName: "pickAFile"
+                    anchors.centerIn: parent
+                    visible: startFolder.length > 0 && win.sidebarVisible && doc.path.length === 0 && editor.area.length === 0
+                    text: qsTr("Pick a file")
+                    color: theme.secondaryForeground
                 }
             }
-        }
 
-        // The keys go to the shortcuts while they show, so typing can't
-        // change the text behind them, and come back where they were.
-        HelpOverlay {
-            id: help
-            objectName: "help"
-            anchors.fill: parent
-            visible: win.helpVisible
-            property Item returnFocus: null
-            onVisibleChanged: {
-                if (visible) {
-                    returnFocus = win.activeFocusItem
-                    forceActiveFocus()
-                } else if (activeFocus) {
-                    // Closed with the keys still on it: back where they were.
-                    if (returnFocus && returnFocus.visible)
-                        returnFocus.forceActiveFocus()
-                    else
-                        editor.focusText()
-                }
+            Footer {
+                Layout.fillWidth: true
+                sidebarButton: !win.sidebarVisible
+                onSidebarRequested: win.showSidebar(true)
+                onSaveRequested: win.save()
+                onOpenRequested: win.request("open")
+                onHelpRequested: win.helpVisible = !win.helpVisible
             }
-            // Anything else taking the keys, like Ctrl+B or Ctrl+F, closes it,
-            // so typing can never reach the text behind it.
-            onActiveFocusChanged: if (!activeFocus && visible) win.helpVisible = false
-            onDismissed: win.helpVisible = false
         }
+    }
+
+    // The keys go to the shortcuts while they show, so typing can't
+    // change the text behind them, and come back where they were.
+    HelpOverlay {
+        id: help
+        objectName: "help"
+        anchors.fill: parent
+        visible: win.helpVisible
+        property Item returnFocus: null
+        onVisibleChanged: {
+            if (visible) {
+                returnFocus = win.activeFocusItem
+                forceActiveFocus()
+            } else if (activeFocus) {
+                // Closed with the keys still on it: back where they were.
+                if (returnFocus && returnFocus.visible)
+                    returnFocus.forceActiveFocus()
+                else
+                    editor.focusText()
+            }
+        }
+        // Anything else taking the keys, like Ctrl+B or Ctrl+F, closes it,
+        // so typing can never reach the text behind it.
+        onActiveFocusChanged: if (!activeFocus && visible) win.helpVisible = false
+        onDismissed: win.helpVisible = false
     }
 
     GoToLine {
@@ -350,12 +340,12 @@ ApplicationWindow {
         id: namePrompt
         objectName: "namePrompt"
         anchors.centerIn: parent
-        width: Math.min(440, win.width - 48)
+        width: Math.min(440, win.width - 32)
         modal: true
         focus: true
         padding: 22
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-        // There and gone at once: Plain animates nothing.
+        // There and gone at once: Textbook animates nothing.
         enter: Transition {}
         exit: Transition {}
 
@@ -486,12 +476,12 @@ ApplicationWindow {
         id: deleteConfirm
         objectName: "deleteConfirm"
         anchors.centerIn: parent
-        width: Math.min(440, win.width - 48)
+        width: Math.min(440, win.width - 32)
         modal: true
         focus: true
         padding: 22
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-        // There and gone at once: Plain animates nothing.
+        // There and gone at once: Textbook animates nothing.
         enter: Transition {}
         exit: Transition {}
 
@@ -580,7 +570,7 @@ ApplicationWindow {
         id: unsaved
         objectName: "unsaved"
         anchors.centerIn: parent
-        width: Math.min(440, win.width - 48)
+        width: Math.min(440, win.width - 32)
         modal: true
         focus: true
         padding: 22
@@ -606,7 +596,7 @@ ApplicationWindow {
                 editor.focusText()
         }
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
-        // There and gone at once: Plain animates nothing.
+        // There and gone at once: Textbook animates nothing.
         enter: Transition {}
         exit: Transition {}
 

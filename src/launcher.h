@@ -4,7 +4,7 @@
 #include <QObject>
 #include <QProcess>
 
-// Another Plain, in a window of its own: Ctrl+N while the files are hidden.
+// Another Textbook, in a window of its own: Ctrl+N while the files are hidden.
 // Each window is its own process, so closing one never touches another.
 class Launcher : public QObject {
     Q_OBJECT

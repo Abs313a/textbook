@@ -31,7 +31,7 @@ Rectangle {
 
     visible: false
     implicitHeight: column.implicitHeight + 12
-    color: theme.darkBackground
+    color: theme.surface
 
     function show(replace) {
         replacing = replace
@@ -100,7 +100,7 @@ Rectangle {
         if (!doc.editable || findField.text.length === 0)
             return
         const count = editing.replaceAll(findField.text, replaceField.text, caseSensitive)
-        replaced = qsTr("Replaced %n", "", count)
+        replaced = qsTr("Replaced %1").arg(count)
     }
 
     // Enter steps forward through matches in the find field and replaces one
@@ -118,23 +118,26 @@ Rectangle {
 
     // Two columns, so both fields share a width, and each row's buttons sit at
     // their natural size against the right edge: ✕ lines up with Replace all.
+    // In a narrow window each field has a row to itself, its buttons below.
     GridLayout {
         id: column
         anchors.fill: parent
         anchors.margins: 6
         anchors.leftMargin: 12
         anchors.rightMargin: 12
-        columns: 2
+        columns: bar.width < 360 ? 1 : 2
         rowSpacing: 6
         columnSpacing: 8
 
         FindField {
             id: findField
+            objectName: "findField"
             Layout.fillWidth: true
             placeholder: qsTr("Find")
             hint: bar.replaced.length > 0 ? bar.replaced
                 : text.length === 0 ? ""
-                : bar.matches === 0 ? qsTr("No matches") : qsTr("%n matches", "", bar.matches)
+                : bar.matches === 0 ? qsTr("No matches")
+                : bar.matches === 1 ? qsTr("1 match") : qsTr("%1 matches").arg(bar.matches)
             hintColor: bar.replaced.length === 0 && bar.matches === 0 ? theme.red : theme.secondaryForeground
             onTextEdited: {
                 bar.replaced = ""

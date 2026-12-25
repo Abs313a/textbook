@@ -16,14 +16,14 @@ namespace {
 const QString PortalService = QStringLiteral("org.freedesktop.portal.Desktop");
 
 // Messages built and sent as they are. A QDBusInterface would first ask the
-// portal to describe itself, a blocking call that freezes Plain for as long
+// portal to describe itself, a blocking call that freezes Textbook for as long
 // as a hung portal doesn't answer.
 QDBusMessage portalCall(const QString &path, const QString &interface, const QString &method) {
     return QDBusMessage::createMethodCall(PortalService, path, interface, method);
 }
 
 QString portalToken() {
-    return QStringLiteral("plain_%1").arg(QRandomGenerator::global()->generate());
+    return QStringLiteral("textbook_%1").arg(QRandomGenerator::global()->generate());
 }
 
 // The portal takes folders as NUL-terminated byte strings.

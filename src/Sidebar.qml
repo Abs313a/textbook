@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// The files of a folder, beside the text: the folder Plain was opened on, or
+// The files of a folder, beside the text: the folder Textbook was opened on, or
 // the open file's. Folders fold open in place; a file opens in the editor,
 // asking first about unsaved changes as Open does. Files and folders drag
 // into other folders, and new ones (Ctrl+N, Ctrl+Shift+N) go where the keys
@@ -24,8 +24,10 @@ Rectangle {
     // How far a row's color and ring stay in from each side.
     readonly property int rowInset: 6
 
-    // Dragged wider or narrower by its edge, for as long as Plain is open.
+    // Dragged wider or narrower by its edge, for as long as Textbook is open.
     property real preferredWidth: 232
+    // Narrower in a narrow window, which keeps most of its room for the text.
+    readonly property real fittingWidth: Math.max(140, Math.min(preferredWidth, win.width - 280))
     // The row the keys are on, kept by path across a refresh from disk.
     property string currentPath: ""
     readonly property bool treeFocused: list.activeFocus
@@ -33,7 +35,7 @@ Rectangle {
     // after a pause.
     property string typed: ""
 
-    color: theme.darkBackground
+    color: theme.surface
     onVisibleChanged: if (!visible) dragProxy.Drag.active = false
 
     function focusTree() {
@@ -178,7 +180,7 @@ Rectangle {
                 parent: list
                 anchors.fill: parent
                 z: -1
-                keys: ["plain-file"]
+                keys: ["textbook-file"]
                 onDropped: function(drop) { Qt.callLater(sidebar.moveInto, drop.source.path, files.root) }
             }
 
@@ -247,7 +249,8 @@ Rectangle {
                 readonly property string dropFolder: folder ? path : (path.substring(0, path.lastIndexOf("/")) || "/")
 
                 readonly property bool open: !folder && path === doc.path
-                readonly property color ink: open ? theme.brightForeground : theme.foreground
+                // Hidden ones quieter, as they're shown only on asking.
+                readonly property color ink: open ? theme.brightForeground : hidden ? theme.surfaceSecondaryForeground : theme.foreground
 
                 // Short of the scrollbar's thumb, not its padded track, so the
                 // inset to it matches the inset from the sidebar's edge.
@@ -261,7 +264,6 @@ Rectangle {
                     anchors.fill: parent
                     anchors.leftMargin: sidebar.rowInset
                     anchors.rightMargin: sidebar.rowInset
-                    radius: Math.min(3, theme.radius)
                     // Where the keys are, while they're in the tree.
                     border.width: row.ListView.isCurrentItem && list.activeFocus ? 1 : 0
                     border.color: theme.accent
@@ -298,8 +300,8 @@ Rectangle {
                             width: 14
                             height: 14
                             name: "chevron"
-                            color: theme.secondaryForeground
-                            rotation: row.expanded ? 90 : (sidebar.LayoutMirroring.enabled ? 180 : 0)
+                            color: theme.surfaceSecondaryForeground
+                            rotation: row.expanded ? 90 : 0
                         }
                     }
 
@@ -310,7 +312,7 @@ Rectangle {
                         height: 15
                         anchors.verticalCenter: parent.verticalCenter
                         name: row.folder ? "folder" : "file"
-                        color: row.open ? theme.accent : theme.secondaryForeground
+                        color: row.open ? theme.accent : theme.surfaceSecondaryForeground
                         opacity: row.open ? 1 : row.hidden ? 0.5 : 0.8
                     }
 
@@ -323,8 +325,6 @@ Rectangle {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: row.ink
-                        // Hidden ones fainter, as they're shown only on asking.
-                        opacity: row.open ? 1 : row.hidden ? 0.55 : 0.85
                     }
                 }
 
@@ -368,7 +368,7 @@ Rectangle {
                 DropArea {
                     id: drop
                     anchors.fill: parent
-                    keys: ["plain-file"]
+                    keys: ["textbook-file"]
                     // After the drop finishes: moving rebuilds the rows,
                     // this one and the dragged one included.
                     onDropped: function(event) {
@@ -390,8 +390,7 @@ Rectangle {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 iconName: "sidebarOpen"
-                iconColor: theme.secondaryForeground
-                opacity: 0.7
+                iconColor: theme.surfaceSecondaryForeground
                 tooltip: qsTr("Hide files (Ctrl+B)")
                 onClicked: sidebar.hideRequested()
             }
@@ -417,7 +416,7 @@ Rectangle {
             }
             Label {
                 text: menuItem.shortcut
-                color: theme.secondaryForeground
+                color: menuItem.highlighted ? theme.foreground : theme.secondaryForeground
             }
         }
         background: Rectangle {
@@ -432,7 +431,7 @@ Rectangle {
         width: 200
         topPadding: 4
         bottomPadding: 4
-        // There and gone at once: Plain animates nothing.
+        // There and gone at once: Textbook animates nothing.
         enter: Transition {}
         exit: Transition {}
         background: DialogBackground {}
@@ -464,9 +463,8 @@ Rectangle {
         z: 10
         width: proxyRow.implicitWidth + 20
         height: Math.round(theme.textSize * 2)
-        radius: 3
         color: win.tint(theme.accent, 0.3)
-        Drag.keys: ["plain-file"]
+        Drag.keys: ["textbook-file"]
         Drag.source: dragProxy
 
         Row {
@@ -506,11 +504,11 @@ Rectangle {
         property real startWidth: 0
         onPressed: function(mouse) {
             startX = mapToItem(null, mouse.x, 0).x
-            startWidth = sidebar.preferredWidth
+            startWidth = sidebar.width
         }
         onPositionChanged: function(mouse) {
             const moved = mapToItem(null, mouse.x, 0).x - startX
-            const width = startWidth + (sidebar.LayoutMirroring.enabled ? -moved : moved)
+            const width = startWidth + moved
             sidebar.preferredWidth = Math.max(140, Math.min(width, win.width - 280))
         }
     }

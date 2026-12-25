@@ -114,7 +114,7 @@ public:
 
     // Measured on Qt 6.12: Qt Quick's TextEdit opens a 1 MB config in about
     // a second and a 20,000-character line in under one, but a 100 KB line
-    // takes half a minute. Past these, Plain asks before opening.
+    // takes half a minute. Past these, Textbook asks before opening.
     static constexpr qint64 LargeFileBytes = 1024 * 1024;
     static constexpr int LongLineChars = 20000;
     static bool tooLarge(qint64 size, const QString &text);

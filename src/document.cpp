@@ -110,7 +110,7 @@ static QString targetOf(const QString &path) {
 }
 
 Document::Document(QObject *parent) : QObject(parent) {
-    // Editors and Omarchy's scripts replace files rather than writing into
+    // Editors and scripts replace files rather than writing into
     // them, which drops the watch; the debounce collapses the burst and
     // diskChanged() re-arms it.
     m_debounce.setSingleShot(true);
@@ -514,7 +514,7 @@ void Document::setLanguageFor(const QString &path, const QString &firstLine, boo
         m_highlighter->setLanguage(m_language, recolor);
 }
 
-// The version on disk the user has seen: what Plain last read or wrote.
+// The version on disk the user has seen: what Textbook last read or wrote.
 void Document::rememberDisk(const QByteArray &bytes) {
     m_diskHash = hash(bytes);
     m_diskStamp = stamp(m_target);
@@ -618,7 +618,7 @@ void Document::dismissProblem() {
 // replaces it without asking again: in place when a rename would lose
 // something. The window takes on the new file only once it's written.
 bool Document::saveAsUrl(const QUrl &url) {
-    // A file Plain refused to open left the editor empty, not holding it, so
+    // A file Textbook refused to open left the editor empty, not holding it, so
     // saving that would replace whatever the user picks (by default the
     // refused file itself) with nothing.
     if (!url.isLocalFile() || !m_document || (!m_editable && !m_locked))

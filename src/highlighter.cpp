@@ -353,8 +353,7 @@ Highlighter::Highlighter(QTextDocument *document, Theme *theme)
         if (!m_marking && m_language != "text")
             highlight(from, from + added);
     });
-    // The theme also changes for corner rounding and text size; only new
-    // colors are worth recoloring the file for.
+    // Only new code colors are worth recoloring the file for.
     if (theme)
         connect(theme, &Theme::changed, this, [this] {
             if (updateFormats())
@@ -425,10 +424,10 @@ bool Highlighter::updateFormats() {
     if (m_theme) {
         colors[Comment] = m_theme->secondaryForeground();
         colors[String] = m_theme->green();
-        colors[Number] = m_theme->orange();
+        colors[Number] = m_theme->yellow();
         colors[Key] = m_theme->blue();
         colors[Keyword] = m_theme->magenta();
-        colors[Constant] = m_theme->yellow();
+        colors[Constant] = m_theme->cyan();
     }
     bool changed = false;
     for (int t = 0; t < TokenCount; ++t) {

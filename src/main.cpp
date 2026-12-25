@@ -1,4 +1,4 @@
-// plain — Omarchy's text editor for config files: conventional keys, the
+// textbook — a text editor for config files: conventional keys, the
 // theme's colors, and saves that never damage a file.
 
 #include <QDir>
@@ -6,10 +6,12 @@
 #include <QFont>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QUrl>
+#include <clocale>
 #include <cstdio>
 
 #include "arguments.h"
@@ -19,9 +21,8 @@
 #include "launcher.h"
 #include "portalfilepicker.h"
 #include "theme.h"
-#include "translator.h"
 
-static const char *Usage = "usage: plain [+LINE] [--] [FILE | FOLDER]\n";
+static const char *Usage = "usage: textbook [+LINE] [--] [FILE | FOLDER]\n";
 
 int main(int argc, char *argv[]) {
     // Without a display Qt aborts in the constructor, before --help or
@@ -31,16 +32,21 @@ int main(int argc, char *argv[]) {
     if (headless)
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
-    // Plain sets its own style, fonts and colors; the session's platform theme
-    // (qtengine on Omarchy) would only add QtWidgets, KF6 and a portal read.
+    // Textbook sets its own style, fonts and colors; the session's platform theme
+    // (gtk3 or qt6ct on dwm-titus) would only add GTK or QtWidgets.
     qputenv("QT_QPA_PLATFORMTHEME", "generic");
 
-    // Matches the window to plain.desktop. Set before QGuiApplication so Qt
+    // Matches the window to textbook.desktop. Set before QGuiApplication so Qt
     // registers that name with the host portal when its desktop services start.
-    QGuiApplication::setDesktopFileName("plain");
+    QGuiApplication::setDesktopFileName("textbook");
     QGuiApplication app(argc, argv);
-    app.setApplicationName("plain");
-    app.setApplicationVersion(PLAIN_VERSION);
+    app.setApplicationName("textbook");
+    app.setApplicationVersion(TEXTBOOK_VERSION);
+
+    // The interface is in English, so the numbers it reads and the system's
+    // own error messages are too, whatever the session's language.
+    QLocale::setDefault(QLocale(QLocale::English));
+    std::setlocale(LC_MESSAGES, "C");
 
     const Arguments arguments = Arguments::parse(app.arguments());
     if (arguments.help) {
@@ -48,31 +54,25 @@ int main(int argc, char *argv[]) {
         return 0;
     }
     if (arguments.version) {
-        printf("plain %s\n", qPrintable(app.applicationVersion()));
+        printf("textbook %s\n", qPrintable(app.applicationVersion()));
         return 0;
     }
     if (!arguments.error.isEmpty()) {
-        fprintf(stderr, "plain: %s\n%s", qPrintable(arguments.error), Usage);
+        fprintf(stderr, "textbook: %s\n%s", qPrintable(arguments.error), Usage);
         return 1;
     }
     if (headless && app.platformName() == "offscreen") {
-        fputs("plain: no display to open a window on\n", stderr);
+        fputs("textbook: no display to open a window on\n", stderr);
         return 1;
     }
 
-    app.setWindowIcon(QIcon::fromTheme("plain"));
+    app.setWindowIcon(QIcon::fromTheme("textbook"));
 
-    // Omarchy points fontconfig's monospace at the font picked in its menu,
-    // so asking for "monospace" follows the user's choice.
+    // The font fontconfig is set to use for "monospace".
     QFont font("monospace");
     font.setStyleHint(QFont::Monospace);
     app.setFont(font);
     QQuickStyle::setStyle("Material");
-
-    // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
-    Translator translator;
-    app.installTranslator(&translator);
 
     Theme theme;
     Document document;
@@ -90,8 +90,6 @@ int main(int argc, char *argv[]) {
     }
 
     QQmlApplicationEngine engine;
-    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
-    engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("doc", &document);
     engine.rootContext()->setContextProperty("editing", &editing);
