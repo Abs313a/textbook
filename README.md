@@ -21,7 +21,7 @@
 
 ![Textbook editing hotkeys.toml, with the files of its folder beside it](docs/textbook.png)
 
-Textbook opens a config file, lets you change it, and saves it without surprises. Ctrl+S saves, Ctrl+Z undoes and Ctrl+F finds. There are no modes to learn and no plugins to install, and it wears the same colors as the rest of [dwm-titus](https://github.com/ChrisTitusTech/dwm-titus).
+Textbook opens a config file, lets you change it, and saves it without surprises. Ctrl+S saves, Ctrl+Z undoes and Ctrl+F finds. No modes to learn and no plugins to install, and it wears the same colors as the rest of [dwm-titus](https://github.com/ChrisTitusTech/dwm-titus).
 
 ## What you get
 
