@@ -9,6 +9,7 @@
 <p>
   <strong>A simple text editor for dwm-titus.</strong><br>
   <sub><em>A fork of <a href="https://github.com/omacom/plain">Plain</a></em></sub>
+</p>
   <p>
     <a href="#install">Install</a> |
     <a href="#make-it-your-editor">Set it up</a> |
