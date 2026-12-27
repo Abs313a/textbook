@@ -6,9 +6,10 @@
       <img src="packaging/title-light.svg" width="480" alt="Textbook">
     </picture>
   </h1>
-  <p><strong>A simple text editor for dwm-titus.</strong></p>
-  <p>A fork of <a href="https://github.com/omacom/plain">Plain</a>.</p>
-  <p>
+<p>
+  <strong>A simple text editor for dwm-titus.</strong><br>
+  <sub><em>A fork of <a href="https://github.com/omacom/plain">Plain</a></em></sub>
+</p>
     <a href="#install">Install</a> |
     <a href="#make-it-your-editor">Set it up</a> |
     <a href="#keyboard-shortcuts">Shortcuts</a> |
