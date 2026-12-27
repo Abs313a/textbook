@@ -1,6 +1,11 @@
 <div align="center">
   <img src="packaging/textbook.svg" width="96" alt="">
-  <h1>Textbook</h1>
+  <h1>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="packaging/title-dark.svg">
+      <img src="packaging/title-light.svg" width="480" alt="Textbook">
+    </picture>
+  </h1>
   <p><strong>A simple text editor for dwm-titus.</strong></p>
   <p>A fork of <a href="https://github.com/omacom/plain">Plain</a>.</p>
   <p>
